@@ -125,6 +125,8 @@ export interface FeedPost {
   media?: FeedMedia | null;
   stats: { likes: number; comments: number; shares: number; views: number };
   discussion?: { group_id: number; top_message_id: number } | null;
+  /** Comments live in Телёнок itself (a person's or the editorial post): the same bar, «Комментировать» at 0. */
+  app_thread?: boolean;
   liked?: boolean;
   reaction_counts?: Record<string, number>;
   top_commenters?: CommentAuthor[];
@@ -189,12 +191,20 @@ export interface ScoredComment {
   entities: FeedEntity[];
   author?: CommentAuthor | null;
   reaction_counts?: Record<string, number>;
+  /** The signed-in reader wrote it. */
+  own?: boolean;
 }
 
 export interface CommentsPage {
   post_id: string;
   count: number;
   comments: ScoredComment[];
+  /** `telenok`: Телёнок's own thread of a person's or the editorial post; `telegram`: a channel's discussion. */
+  thread?: 'telegram' | 'telenok';
+  /** A signed-in reader of a Телёнок thread may write. */
+  can_comment?: boolean;
+  /** The reader wrote the post: they may hide others' comments. */
+  can_hide?: boolean;
 }
 
 /** «Новое» is the ranked feed, «Подписки» the channels the reader follows, «Мои» the reader's own posts. */

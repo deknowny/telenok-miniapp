@@ -8,7 +8,7 @@ interface WebAppPopupButton { id: string; type?: 'default' | 'destructive' | 'ca
 
 interface WebApp {
   initData: string;
-  initDataUnsafe?: { start_param?: string };
+  initDataUnsafe?: { start_param?: string; user?: { photo_url?: string } };
   colorScheme?: 'light' | 'dark';
   themeParams?: Record<string, string | undefined>;
   platform?: string;
@@ -99,4 +99,10 @@ export function closeMiniApp() {
 
 export function getStartParam() {
   return getWebApp()?.initDataUnsafe?.start_param;
+}
+
+/** The reader's Telegram profile photo, as the messenger hands it to a Mini App (none in the web client). */
+export function getReaderPhoto() {
+  const url = getWebApp()?.initDataUnsafe?.user?.photo_url;
+  return url && /^https:\/\//.test(url) ? url : undefined;
 }

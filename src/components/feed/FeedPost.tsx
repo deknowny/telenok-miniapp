@@ -460,8 +460,9 @@ const FeedPost = ({
 
   function renderCommentButton() {
     const n = post.stats.comments || 0;
-    // No comments, no row (as a channel post with an empty thread in the feed)
-    if (noComments || !n) return undefined;
+    // No comments, no row (as a channel post with an empty thread in the feed); a person's or the
+    // editorial post always takes comments in Телёнок: «Комментировать», as Telegram's empty discussion
+    if (noComments || (!n && !post.app_thread)) return undefined;
     const faces = (post.top_commenters || []).slice(0, 3);
     return (
       <div
@@ -479,7 +480,7 @@ const FeedPost = ({
             {faces.map((f) => <FeedAvatar author={f} size={30} />)}
           </div>
         )}
-        <div className="label" dir="auto">{commentsLabel(n)}</div>
+        <div className="label" dir="auto">{n ? commentsLabel(n) : 'Комментировать'}</div>
         <div className="CommentButton_right">
           <i className="icon icon-next CommentButton_icon-open" />
         </div>

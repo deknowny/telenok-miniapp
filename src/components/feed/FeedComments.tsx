@@ -3,7 +3,9 @@
 // 30-point step to the right of what it answers, and the branch lines (2 points, the secondary text at 35 %)
 // running down from a comment's avatar and turning into each answer's avatar. No reply header: the tree says whom
 // an answer answers. Below the fourth level a branch goes on behind «Продолжить ветку»; spam is folded behind
-// one line.
+// one line. A person's or the editorial post has Телёнок's own thread (`thread: telenok`): a signed-in
+// reader writes at the bottom, as in Telegram's comments; a tap on a comment answers it, deletes one's own
+// or reports someone else's; a guest only reads.
 
 import { memo, useEffect, useRef, useState } from '../../lib/teact/teact';
 
@@ -11,12 +13,14 @@ import type { CommentThread } from './helpers';
 import type { FeedPost, ScoredComment } from './types';
 
 import buildClassName from '../../util/buildClassName';
-import { fetchComments, signal } from './api';
+import {
+  addComment, fetchComments, removeComment, reportComment, signal,
+} from './api';
 import {
   commenterName, commentFace, commentsLabel, commentsLink, formatCount, formatStamp, peerColorKey, plural,
   reactionPills, threads,
 } from './helpers';
-import { openMessengerLink } from './host';
+import { getReaderPhoto, openMessengerLink } from './host';
 import renderEntities from './renderEntities';
 
 import Spinner from '../ui/Spinner';
@@ -26,6 +30,7 @@ import FeedReactions from './FeedReactions';
 type OwnProps = {
   post: FeedPost;
   onTitle: (title: string) => void;
+  onToast?: (text: string) => void;
 };
 
 /** The deepest level drawn; deeper answers go on behind «Продолжить ветку». */
@@ -82,9 +87,17 @@ function treeRows(thread: CommentThread, openDeep: Set<number>): TreeRow[] {
   return rows;
 }
 
-const FeedComments = ({ post, onTitle }: OwnProps) => {
+const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
   const ref = useRef<HTMLDivElement>();
+  const inputRef = useRef<HTMLTextAreaElement>();
   const [comments, setComments] = useState<ScoredComment[] | undefined>();
+  const [isOwnThread, setIsOwnThread] = useState(Boolean(post.app_thread));
+  const [canComment, setCanComment] = useState(false);
+  const [canHide, setCanHide] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [replyTo, setReplyTo] = useState<ScoredComment | undefined>();
+  const [selected, setSelected] = useState<number | undefined>();
+  const [isSending, setIsSending] = useState(false);
   const [isFailed, setIsFailed] = useState(false);
   const [openDeep, setOpenDeep] = useState<Set<number>>(() => new Set());
   const [isFoldedShown, setIsFoldedShown] = useState(false);
@@ -95,6 +108,9 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
       if (isCancelled) return;
       const list = (page.comments || []).filter((c) => (c.text || '').trim());
       setComments(list);
+      setIsOwnThread(page.thread === 'telenok' || Boolean(post.app_thread));
+      setCanComment(Boolean(page.can_comment));
+      setCanHide(Boolean(page.can_hide));
       if (list.length) onTitle(commentsLabel(list.length));
     }).catch(() => !isCancelled && setIsFailed(true));
     return () => {
@@ -123,15 +139,20 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
     return lines;
   }
 
+  function toggleSelected(id: number) {
+    setSelected(selected === id ? undefined : id);
+  }
+
   function renderComment(row: TreeRow) {
     const c = row.comment!;
-    const face = commentFace(c, post);
+    const face = commentFace(c, post, getReaderPhoto());
     const pills = reactionPills(c.reaction_counts);
     return (
       <div
         className={buildClassName('feed-comment', c.folded && 'feed-comment-folded')}
         data-comment-id={c.message_id}
         style={`--feed-depth: ${row.depth}`}
+        onClick={isOwnThread && canComment ? () => toggleSelected(c.message_id) : undefined}
       >
         {renderLines(row)}
         {face ? <FeedAvatar author={face} size={34} /> : (
@@ -176,6 +197,125 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
               </div>
             </div>
           </div>
+          {selected === c.message_id && renderActions(c)}
+        </div>
+      </div>
+    );
+  }
+
+  /** What a tap on a comment of Телёнок's own thread offers: answer it, delete one's own, hide or report another's. */
+  function renderActions(c: ScoredComment) {
+    const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+    return (
+      <div className="feed-comment-actions" onClick={stop}>
+        <button
+          type="button"
+          className="feed-chip feed-chip-link"
+          onClick={() => {
+            setReplyTo(c);
+            setSelected(undefined);
+            inputRef.current?.focus();
+          }}
+        >
+          Ответить
+        </button>
+        {(c.own || canHide) && (
+          <button type="button" className="feed-chip feed-chip-link" onClick={() => remove(c)}>
+            {c.own ? 'Удалить' : 'Скрыть'}
+          </button>
+        )}
+        {!c.own && (
+          <button type="button" className="feed-chip feed-chip-link" onClick={() => report(c)}>
+            Пожаловаться
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  async function remove(c: ScoredComment) {
+    setSelected(undefined);
+    if (!await removeComment(post, c.message_id)) {
+      onToast?.('Не удалось удалить');
+      return;
+    }
+    const left = (comments || []).filter((x) => x.message_id !== c.message_id);
+    setComments(left);
+    onTitle(left.length ? commentsLabel(left.length) : 'Комментарии');
+    onToast?.(c.own ? 'Комментарий удалён' : 'Комментарий скрыт');
+  }
+
+  async function report(c: ScoredComment) {
+    setSelected(undefined);
+    const outcome = await reportComment(post, c.message_id, 'spam');
+    onToast?.(outcome === 'received' || outcome === 'already_reported' ? 'Жалоба отправлена'
+      : outcome === 'too_many' ? 'Слишком много жалоб — попробуйте позже' : 'Не удалось отправить жалобу');
+  }
+
+  async function send() {
+    const text = draft.trim();
+    if (!text || isSending) return;
+    setIsSending(true);
+    const outcome = await addComment(post, text, replyTo?.message_id);
+    setIsSending(false);
+    if ('error' in outcome) {
+      onToast?.(outcome.error);
+      return;
+    }
+    const list = [...(comments || []), outcome.comment];
+    setComments(list);
+    onTitle(commentsLabel(list.length));
+    setDraft('');
+    setReplyTo(undefined);
+    requestAnimationFrame(() => {
+      const added = ref.current?.querySelector(`[data-comment-id="${outcome.comment.message_id}"]`);
+      added?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  /** Telegram's message input under the thread: a rounded field, the send arrow once there is text. */
+  function renderComposer() {
+    if (!isOwnThread || !canComment) return undefined;
+    return (
+      <div className="feed-composer">
+        {replyTo && (
+          <div className="feed-composer-reply">
+            <i className="icon icon-reply" />
+            <div className="feed-composer-reply-text">
+              <div className="feed-composer-reply-name">{commenterName(replyTo, post)}</div>
+              <div className="feed-composer-reply-quote">{replyTo.text}</div>
+            </div>
+            <button
+              type="button"
+              className="feed-composer-reply-close"
+              aria-label="Отменить ответ"
+              onClick={() => setReplyTo(undefined)}
+            >
+              <i className="icon icon-close" />
+            </button>
+          </div>
+        )}
+        <div className="feed-composer-row">
+          <textarea
+            ref={inputRef}
+            className="feed-composer-input"
+            rows={1}
+            maxLength={4096}
+            placeholder="Комментарий"
+            value={draft}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+          />
+          {Boolean(draft.trim()) && (
+            <button
+              type="button"
+              className="feed-composer-send"
+              aria-label="Отправить"
+              disabled={isSending}
+              onClick={() => void send()}
+            >
+              <i className="icon icon-send" />
+            </button>
+          )}
         </div>
       </div>
     );
@@ -211,12 +351,22 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
 
   if (isFailed) return <div className="feed-service">Не удалось загрузить комментарии</div>;
   if (!comments) return <div className="feed-loading"><Spinner color="gray" /></div>;
-  if (!comments.length) return <div className="feed-service">Комментариев пока нет</div>;
+  if (!comments.length) {
+    return (
+      <div ref={ref} className="feed-comments">
+        <div className="feed-service">Комментариев пока нет</div>
+        {renderComposer()}
+      </div>
+    );
+  }
 
   const all = threads(comments);
   const open = all.filter((t) => !t.comment.folded);
   const folded = all.filter((t) => t.comment.folded);
-  const allLink = commentsLink(post, Number.isFinite(firstComment) ? firstComment : undefined);
+  // Телёнок's own thread is whole here: no Telegram discussion to open
+  const allLink = isOwnThread
+    ? undefined
+    : commentsLink(post, Number.isFinite(firstComment) ? firstComment : undefined);
 
   return (
     <div ref={ref} className="feed-comments">
@@ -241,6 +391,7 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
         </button>
       )}
       {isFoldedShown && folded.map((t) => renderThread(t))}
+      {renderComposer()}
     </div>
   );
 };

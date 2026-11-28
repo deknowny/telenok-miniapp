@@ -615,7 +615,7 @@ const Feed = ({
             onButton={handleButton}
             native={native}
           />
-          <FeedComments post={post} onTitle={setTitle} />
+          <FeedComments post={post} onTitle={setTitle} onToast={showToast} />
         </div>
       </div>
     );

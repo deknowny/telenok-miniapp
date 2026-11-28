@@ -267,9 +267,17 @@ export function commenterName(comment: ScoredComment, post: FeedPost) {
   return 'Участник';
 }
 
-/** Who wrote a comment, for drawing: their profile, the channel for its own replies, or nobody. */
-export function commentFace(comment: ScoredComment, post: FeedPost): CommentAuthor | FeedAuthor | undefined {
-  if (comment.author) return comment.author;
+/**
+ * Who wrote a comment, for drawing: their profile, the channel for its own replies, or nobody. The reader's own
+ * comment takes `readerPhoto` (their Telegram photo the Mini App knows) when the server has no photo of them.
+ */
+export function commentFace(
+  comment: ScoredComment, post: FeedPost, readerPhoto?: string,
+): CommentAuthor | FeedAuthor | undefined {
+  if (comment.author) {
+    if (comment.own && !comment.author.avatar_url && readerPhoto) return { ...comment.author, avatar_url: readerPhoto };
+    return comment.author;
+  }
   if (comment.from_channel) return cardAuthor(post.author);
   return undefined;
 }

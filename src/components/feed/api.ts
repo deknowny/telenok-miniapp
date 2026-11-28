@@ -3,7 +3,7 @@
 // and signals go to POST /v1/events in the iOS app's line format, batched.
 
 import type {
-  CommentsPage, FeedPage, FeedPost, FeedScope,
+  CommentsPage, FeedPage, FeedPost, FeedScope, ScoredComment,
 } from './types';
 
 import { getWebApp } from './host';
@@ -68,6 +68,45 @@ export async function fetchComments(post: FeedPost): Promise<CommentsPage> {
   const res = await call(`/v1/posts/${encodeURIComponent(post.id)}/comments`);
   if (!res.ok) throw new Error(`comments ${res.status}`);
   return res.json();
+}
+
+export type CommentOutcome = { comment: ScoredComment } | { error: string };
+
+/** A comment in Телёнок's own thread; the name comes from initData, signed by the bot. */
+export async function addComment(post: FeedPost, text: string, replyTo?: number): Promise<CommentOutcome> {
+  try {
+    const res = await call(`/v1/posts/${encodeURIComponent(post.id)}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ text, reply_to: replyTo, init_data: getWebApp()?.initData || undefined }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) return { comment: body as ScoredComment };
+    return { error: body.message || 'Не удалось отправить' };
+  } catch {
+    return { error: 'Не удалось отправить' };
+  }
+}
+
+/** The writer deletes their comment; the post's author hides someone else's. */
+export async function removeComment(post: FeedPost, messageId: number) {
+  const res = await call(`/v1/posts/${encodeURIComponent(post.id)}/comments/${messageId}`, { method: 'DELETE' });
+  return res.ok || res.status === 404;
+}
+
+/** «Пожаловаться» on a comment of Телёнок's own thread. */
+export async function reportComment(post: FeedPost, messageId: number, reason: ReportReason): Promise<ReportOutcome> {
+  try {
+    const res = await call(`/v1/posts/${encodeURIComponent(post.id)}/comments/${messageId}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+    if (res.ok) return (await res.json()).status === 'already_reported' ? 'already_reported' : 'received';
+    if (res.status === 404) return 'gone';
+    if (res.status === 429) return 'too_many';
+    return 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 export async function fetchMyPosts(): Promise<FeedPage> {
