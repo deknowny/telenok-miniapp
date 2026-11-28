@@ -230,54 +230,6 @@ html.theme-dark {
     top: 3.75rem;
   }
 
-  // The topic chips under the switch, as the iOS strip (HorizontalTabsComponent, the chat list's folders):
-  // «Все» and the posts' first hashtags; shown only when there are any
-  .feed-topics {
-    --color-primary: var(--color-text);
-    --color-primary-opacity: transparent;
-    --color-text-secondary: var(--color-text-secondary);
-    --tab-radius: 1rem;
-
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: flex-start;
-
-    height: 2.25rem;
-    margin: 0.5rem -1rem 0;
-    padding: 0 0.75rem;
-
-    > div:not(:last-child),
-    > div:last-child > div {
-      flex: 0 0 auto;
-
-      height: 2rem;
-      padding: 0 0.875rem;
-
-      font-size: 0.9375rem;
-      font-weight: var(--font-weight-medium);
-      line-height: 2rem;
-    }
-
-    > div:last-child {
-      background: var(--feed-capsule-pill);
-    }
-  }
-
-  // With the chips the header is solid, the feed's colour with a soft edge under it: posts never show through
-  &.feed-miniapp .feed-header:has(.feed-topics) {
-    padding-bottom: 0.5rem;
-    background: var(--color-background-secondary);
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
-  }
-
-  &.feed-miniapp:has(.feed-topics) .feed-list {
-    padding-top: 6.8125rem;
-  }
-
-  &.feed-miniapp:has(.feed-topics) .feed-pull {
-    top: 7rem;
-  }
-
   .feed-source {
     margin-top: 0.25rem;
     font-size: 0.8125rem;
@@ -609,17 +561,30 @@ html.theme-dark {
     display: block;
 
     width: 100%;
-    max-height: 32rem;
     border-radius: 0;
 
     background-color: var(--color-background-secondary);
     background-size: cover;
 
     .full-media {
+      position: relative;
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
+
+    .full-media.feed-whole {
+      object-fit: contain;
+    }
+  }
+
+  .feed-picture-backdrop {
+    position: absolute;
+    inset: -1.5rem;
+
+    background-position: center;
+    background-size: cover;
+    filter: blur(1.25rem);
   }
 
   .feed-fade {
@@ -1497,4 +1462,17 @@ html.theme-dark {
   from {
     opacity: 0;
   }
+}
+
+// The like in the menu's reactions bar: an emoji at Web A's reaction size
+.feed-menu-reaction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 2rem;
+  height: 2rem;
+
+  font-size: 1.5rem;
+  line-height: 1;
 }

@@ -124,9 +124,9 @@ export function shareLink(post: FeedPost) {
   return link ? `https://t.me/share/url?url=${encodeURIComponent(link)}` : undefined;
 }
 
+/** The quiet line under the author's name, as a channel's: the @username, or nothing. */
 export function authorLine(post: FeedPost) {
-  if (post.author.handle) return `@${post.author.handle}`;
-  return isPersonPost(post) ? 'автор Телёнка' : 'канал';
+  return post.author.handle ? `@${post.author.handle}` : undefined;
 }
 
 /** A link the page may open: http(s), tg:, mailto:, tel:. Anything else is dropped. */

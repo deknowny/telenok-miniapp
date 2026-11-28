@@ -1,5 +1,5 @@
 // The Телёнок feed, one component for both places it lives: the «Лента» section of the web client
-// and the feed Mini App. Web A's own parts: the tabs «Новое | Подписки | Мои» and the topic chips (TabList), the infinite
+// and the feed Mini App. Web A's own parts: the tabs «Новое | Подписки | Мои» (TabList), the infinite
 // list (InfiniteScroll), the header buttons, the menu (DropdownMenu/Menu/MenuItem), the round
 // «написать» button (FloatingActionButton), the spinner. Posts are drawn as channel messages
 // (FeedPost), comments as a discussion thread (FeedComments).
@@ -9,8 +9,9 @@ import {
 } from '../../lib/teact/teact';
 
 import type { ReportReason } from './api';
+import type { NativeSource } from './native';
 import type {
-  FeedEmpty, FeedImage, FeedPost as FeedPostType, FeedScope, MineWeek, PostActivity,
+  FeedEmpty, FeedImage, FeedPost as FeedPostType, FeedScope, MineWeek,
 } from './types';
 import { LoadMoreDirection } from '../../types';
 
@@ -21,7 +22,7 @@ import {
   signal, trackVisibility,
 } from './api';
 import {
-  commentsLabel, isPersonPost, personUrl, postLink, postTopic, shareLink,
+  commentsLabel, isPersonPost, personUrl, postLink, shareLink,
 } from './helpers';
 import {
   BOT, closeMiniApp, haptic, openExternalLink, openMessengerLink, setNativeBack,
@@ -40,7 +41,10 @@ import FeedComments from './FeedComments';
 import FeedPost from './FeedPost';
 import FeedViewer from './FeedViewer';
 
+import '../middle/message/MessageContextMenu.scss';
+import '../middle/message/reactions/ReactionSelector.scss';
 import './Feed.scss';
+import reactionStyles from '../middle/message/reactions/ReactionSelectorReaction.module.scss';
 
 export type FeedVariant = 'miniapp' | 'column' | 'page';
 
@@ -48,6 +52,8 @@ type OwnProps = {
   variant: FeedVariant;
   initialScreen?: 'feed' | 'mine' | 'connect';
   onClose?: NoneToVoidFunction;
+  /** The signed-in web client: channels' posts with Telegram's own reactions and views. */
+  native?: NativeSource;
 };
 
 type TabState = {
@@ -75,7 +81,11 @@ const TABS = [{ title: 'Новое' }, { title: 'Подписки' }, { title: '
 const EMPTY_TAB: TabState = { posts: [], isDone: false, isLoading: false };
 // The tab stays the same between opens, as iOS (telenok.feed.tab)
 const TAB_KEY = 'telenok.feed.tab';
-const SOURCE_URL = 'https://github.com/deknowny/telenok-miniapp';
+// The source of what the person runs: the Mini App's own repository, or the web client's
+const SOURCE_URL = {
+  miniapp: 'https://github.com/deknowny/telenok-miniapp',
+  web: 'https://github.com/deknowny/telenok-web-client',
+};
 const REPORT_REASONS: { id: ReportReason; text: string }[] = [
   { id: 'spam', text: 'Спам' },
   { id: 'violence', text: 'Насилие' },
@@ -115,20 +125,10 @@ function copyText(text: string) {
   }
 }
 
-/** 1 240 → «1,2K» from ten thousand on, as the posts show views. */
-function formatCount(n: number) {
-  if (n >= 10000) return `${(n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '').replace('.', ',')}K`;
-  return String(n);
-}
-
-function readPercent(a: PostActivity) {
-  return a.readers ? Math.round((a.read_through / a.readers) * 100) : 0;
-}
-
-const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
+const Feed = ({
+  variant, initialScreen = 'feed', onClose, native,
+}: OwnProps) => {
   const [activeTab, setActiveTab] = useState(savedTab);
-  /** The topic chip of each tab; undefined is «Все». */
-  const [topicOf, setTopicOf] = useState<(string | undefined)[]>([undefined, undefined, undefined]);
   const [tabs, setTabs] = useState<TabState[]>([EMPTY_TAB, EMPTY_TAB, EMPTY_TAB]);
   const [screen, setScreen] = useState<Screen>({ kind: initialScreen } as Screen);
   const [title, setTitle] = useState(TITLE);
@@ -142,7 +142,6 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
   const getMenuRoot = useCallback(() => rootRef.current, []);
   const getMenuElement = useCallback(() => document.querySelector<HTMLElement>('.feed-post-menu .bubble'), []);
   const getMenuLayout = useCallback(() => ({ withPortal: true }), []);
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [toast, setToast] = useState<string | undefined>();
   const [mine, setMine] = useState<FeedPostType[] | 'loading' | 'failed' | undefined>();
   const tabsRef = useRef(tabs);
@@ -174,12 +173,19 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     setTabs(next);
   }, []);
 
+  /** A page of a tab: «Подписки» of a signed-in reader come from their own Telegram channels. */
+  const pageOf = useCallback((index: number, cursor?: string) => (
+    SCOPES[index] === 'subscriptions' && native?.subscriptions
+      ? native.subscriptions(cursor, 12)
+      : fetchFeed(SCOPES[index], cursor)
+  ), [native]);
+
   const loadMore = useCallback(async (index: number) => {
     const tab = tabsRef.current[index];
     if (tab.isLoading || tab.isDone || tab.error === 'unavailable') return;
     patchTab(index, { isLoading: true, error: undefined });
     try {
-      const page = await fetchFeed(SCOPES[index], tab.cursor);
+      const page = await pageOf(index, tab.cursor);
       const known = new Set(tabsRef.current[index].posts.map((p) => p.id));
       const fresh = (page.items || []).filter((p) => !known.has(p.id));
       patchTab(index, {
@@ -193,7 +199,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     } catch (err) {
       patchTab(index, { isLoading: false, error: err instanceof FeedUnavailableError ? 'unavailable' : 'failed' });
     }
-  }, [patchTab]);
+  }, [patchTab, pageOf]);
 
   const restart = useCallback((index: number) => {
     endImpressions();
@@ -210,7 +216,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
   const refresh = useCallback(async (index: number) => {
     endImpressions();
     try {
-      const page = await fetchFeed(SCOPES[index]);
+      const page = await pageOf(index);
       patchTab(index, {
         posts: page.items || [],
         cursor: page.next_cursor || undefined,
@@ -223,7 +229,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     } catch {
       showToast('Не удалось обновить');
     }
-  }, [patchTab, showToast]);
+  }, [patchTab, showToast, pageOf]);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const pullRef = useRef<HTMLDivElement>();
@@ -331,19 +337,6 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
 
   const closeViewer = useCallback(() => setViewer(undefined), []);
 
-  const hidePost = useCallback((post: FeedPostType) => {
-    signal('not_interested', post);
-    haptic('light');
-    setHidden(new Set([...hidden, post.id]));
-  }, [hidden]);
-
-  const unhidePost = useCallback((post: FeedPostType) => {
-    signal('undo_not_interested', post);
-    const next = new Set(hidden);
-    next.delete(post.id);
-    setHidden(next);
-  }, [hidden]);
-
   const sharePost = useCallback((post: FeedPostType) => {
     const link = shareLink(post);
     if (!link) {
@@ -383,37 +376,30 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     }
   }, [showToast, screen, goBack]);
 
-  const runAction = useCallback((id: string, post: FeedPostType) => {
-    if (id === 'share') sharePost(post);
-    else if (id === 'copy') copyLink(post);
-    else if (id === 'channel') handleOpenChannel(post);
-    else if (id === 'less') hidePost(post);
-    else if (id === 'delete') void removePost(post);
-    else if (id === 'follow') handleFollow(post);
-  }, [sharePost, copyLink, handleOpenChannel, hidePost, removePost, handleFollow]);
+  const copyPostText = useCallback((post: FeedPostType) => {
+    showToast(copyText(post.text || '') ? 'Текст скопирован' : 'Не удалось скопировать');
+  }, [showToast]);
 
+  const runAction = useCallback((id: string, post: FeedPostType) => {
+    if (id === 'forward') sharePost(post);
+    else if (id === 'copy-text') copyPostText(post);
+    else if (id === 'copy-link') copyLink(post);
+    else if (id === 'delete') void removePost(post);
+  }, [sharePost, copyPostText, copyLink, removePost]);
+
+  /** Web A's own items of a channel post's menu, in its order and with its icons (MessageContextMenu). */
   const postActions = (post: FeedPostType) => {
-    if (post.own) return [{ id: 'delete', text: 'Удалить пост', isDestructive: true, icon: 'delete' as const }];
     type Action = {
-      id: string;
-      text: string;
-      isDestructive?: boolean;
-      icon: 'forward' | 'link' | 'channel' | 'user' | 'close' | 'add' | 'hand-stop' | 'flag';
-      isSeparated?: boolean;
+      id: string; text: string; isDestructive?: boolean; icon: 'copy' | 'link' | 'forward' | 'flag' | 'delete';
     };
-    // As the iOS card's menu: share and copy, the channel, follow, then «less» and the report
     const list: Action[] = [];
-    if (shareLink(post)) list.push({ id: 'share', text: 'Поделиться', icon: 'forward' });
-    if (postLink(post) || personUrl(post)) list.push({ id: 'copy', text: 'Скопировать ссылку', icon: 'link' });
-    if (postLink(post)) list.push({ id: 'channel', text: 'Открыть канал', icon: 'channel' });
-    else if (personUrl(post)) list.push({ id: 'channel', text: 'Профиль автора', icon: 'user' });
-    if (isSignedIn()) {
-      list.push(post.following
-        ? { id: 'follow', text: 'Отписаться', icon: 'close' }
-        : { id: 'follow', text: 'Подписаться', icon: 'add' });
+    if (post.text) list.push({ id: 'copy-text', text: 'Копировать текст', icon: 'copy' });
+    if (postLink(post) || personUrl(post)) list.push({ id: 'copy-link', text: 'Копировать ссылку', icon: 'link' });
+    if (shareLink(post)) list.push({ id: 'forward', text: 'Переслать', icon: 'forward' });
+    if (post.own) list.push({ id: 'delete', text: 'Удалить', isDestructive: true, icon: 'delete' });
+    else if (isSignedIn() && !post.tg_chat_id) {
+      list.push({ id: 'report', text: 'Пожаловаться', isDestructive: true, icon: 'flag' });
     }
-    list.push({ id: 'less', text: 'Не показывать такое', icon: 'hand-stop', isSeparated: list.length > 0 });
-    if (isSignedIn()) list.push({ id: 'report', text: 'Пожаловаться', isDestructive: true, icon: 'flag' });
     return list;
   };
 
@@ -458,14 +444,6 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
   // MARK: rendering
 
   const renderPost = (post: FeedPostType, position: number, isMine = false) => {
-    if (hidden.has(post.id)) {
-      return (
-        <div className="feed-hidden-post feed-post" key={post.id}>
-          Таких постов станет меньше
-          <button type="button" className="feed-link-button" onClick={() => unhidePost(post)}>Вернуть</button>
-        </div>
-      );
-    }
     return (
       <FeedPost
         key={post.id}
@@ -478,6 +456,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
         onMenu={handleMenu}
         onExpand={handleExpand}
         onVisibility={handleVisibility}
+        native={native}
         onFollow={isSignedIn() && !isMine ? handleFollow : undefined}
       />
     );
@@ -494,6 +473,10 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
   }
 
   function renderSubscriptionsEmpty(empty?: FeedEmpty) {
+    // Signed in: «Подписки» are the reader's own channels, as in iOS
+    if (native?.subscriptions) {
+      return renderState('Здесь будут ваши каналы', 'Новые посты каналов, на которые вы подписаны.');
+    }
     if (empty?.kind === 'guest') return renderState('Подписки', empty.text);
     if (empty?.kind === 'no_posts') return renderState('Пока тихо', empty.text);
     return renderState(
@@ -520,53 +503,6 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     );
   }
 
-  function renderWeek(week: MineWeek) {
-    const a = week.activity;
-    const cells: [string, string, boolean?][] = [
-      [formatCount(a.impressions), 'показы'],
-      [formatCount(a.readers), 'читатели'],
-      [`${readPercent(a)}%`, 'дочитали', true],
-      [formatCount(a.likes), 'реакции'],
-      [formatCount(a.comments), 'комментарии'],
-      [formatCount(a.channel_opens + a.shares), 'переходы'],
-      [formatCount(a.show_less), '«меньше»'],
-      [formatCount(week.posts), 'постов'],
-    ];
-    return (
-      <div className="feed-week" key="week">
-        <div className="feed-week-title">{`За ${week.days} дней`}</div>
-        <div className="feed-week-grid">
-          {cells.map(([value, caption, accent]) => (
-            <div className="feed-week-cell">
-              <b className={accent ? 'feed-week-accent' : undefined}>{value}</b>
-              <span>{caption}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  function renderStats(post: FeedPostType, a: PostActivity) {
-    const item = (icon: string, value: string, hint: string, accent?: boolean) => (
-      <span className={buildClassName('feed-stat', accent && 'feed-stat-accent')} title={hint}>
-        <i className={`feed-stat-icon feed-stat-${icon}`} aria-hidden />
-        {value}
-      </span>
-    );
-    return (
-      <div className="feed-stats" key={`${post.id}-stats`}>
-        {item('views', formatCount(a.impressions), 'показы')}
-        {item('readers', formatCount(a.readers), 'читатели')}
-        {item('read', `${readPercent(a)}%`, 'дочитали', a.readers > 0)}
-        {item('likes', formatCount(a.likes), 'реакции')}
-        {item('comments', formatCount(a.comments), 'комментарии')}
-        {item('opens', formatCount(a.channel_opens + a.shares), 'переходы в канал и репосты')}
-        {item('less', formatCount(a.show_less), '«показывать меньше»')}
-      </div>
-    );
-  }
-
   function renderSkeleton() {
     return [0, 1, 2].map(() => (
       <div className="feed-post feed-skeleton" aria-hidden>
@@ -584,37 +520,10 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
     ));
   }
 
-  /** The topics of the tab's posts in their order, as the iOS chips; the chosen one filters the list. */
-  const tabTopics = (posts: FeedPostType[]) => {
-    const list: string[] = [];
-    posts.forEach((p) => {
-      const t = postTopic(p);
-      if (t && !list.includes(t)) list.push(t);
-    });
-    return list;
-  };
-
-  const chooseTopic = useCallback((index: number, topic?: string) => {
-    haptic('select');
-    setTopicOf((list) => list.map((t, i) => (i === index ? topic : t)));
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, []);
-
-  function renderTopics(topics: string[], chosen?: string) {
-    if (!topics.length) return undefined;
-    return (
-      <TabList
-        className="feed-topics"
-        tabs={[{ title: 'Все' }, ...topics.map((t) => ({ title: t }))]}
-        activeTab={chosen ? topics.indexOf(chosen) + 1 : 0}
-        onSwitchTab={(i) => chooseTopic(activeTab, i ? topics[i - 1] : undefined)}
-      />
-    );
-  }
-
   function renderSourceLink() {
+    const sourceUrl = variant === 'miniapp' ? SOURCE_URL.miniapp : SOURCE_URL.web;
     return (
-      <button type="button" className="feed-service feed-source" onClick={() => openExternalLink(SOURCE_URL)}>
+      <button type="button" className="feed-service feed-source" onClick={() => openExternalLink(sourceUrl)}>
         Исходный код
       </button>
     );
@@ -623,9 +532,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
   function renderFeedList() {
     const tab = tabs[activeTab];
     const scope = SCOPES[activeTab];
-    const topics = tabTopics(tab.posts);
-    const topic = topicOf[activeTab] && topics.includes(topicOf[activeTab]) ? topicOf[activeTab] : undefined;
-    const posts = topic ? tab.posts.filter((p) => postTopic(p) === topic) : tab.posts;
+    const { posts } = tab;
     let footer;
     if (tab.error === 'unavailable') {
       footer = renderState('Подписки скоро появятся');
@@ -653,7 +560,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
         );
     } else if (tab.isDone && scope !== 'mine') {
       footer = <div className="feed-service">Вы посмотрели всё новое</div>;
-    } else if (tab.isDone && variant === 'miniapp') {
+    } else if (tab.isDone && variant !== 'column') {
       // The Mini App's header has no menu (as the iOS feed): connecting a channel is here, under the reader's posts
       footer = (
         <button
@@ -685,12 +592,10 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
         }}
       >
         <div className="feed-list">
-          {scope === 'mine' && tab.week && tab.posts.length > 0 && !topic && renderWeek(tab.week)}
-          {scope === 'mine'
-            ? posts.flatMap((p, i) => [renderPost(p, i, true), p.activity && renderStats(p, p.activity)])
-            : posts.map((p, i) => renderPost(p, i))}
+          {/* Every tab draws the same channel post card: no rows of numbers of our own */}
+          {posts.map((p, i) => renderPost(p, i, scope === 'mine'))}
           {footer}
-          {scope === 'mine' && tab.isDone && variant === 'miniapp' && renderSourceLink()}
+          {scope === 'mine' && tab.isDone && renderSourceLink()}
         </div>
       </InfiniteScroll>
     );
@@ -711,6 +616,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
             onOpenMedia={handleOpenMedia}
             onMenu={handleMenu}
             onExpand={handleExpand}
+            native={native}
           />
           <FeedComments post={post} onTitle={setTitle} />
         </div>
@@ -816,7 +722,8 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
             <i className={buildClassName('icon', showBack ? 'icon-arrow-left' : 'icon-close')} />
           </Button>
         )}
-        {screen.kind === 'feed' && variant !== 'miniapp' && (
+        {/* No menu of our own in the header (iOS has none): «Подключить канал» is under «Мои» */}
+        {screen.kind === 'feed' && variant === 'column' && (
           <DropdownMenu className="feed-menu" trigger={MenuTrigger} positionX="left" autoClose>
             <MenuItem icon="channel" onClick={() => openScreen({ kind: 'connect' }, 'Подключить канал')}>
               Подключить канал
@@ -851,7 +758,6 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
             <i className="icon icon-edit" />
           </button>
         )}
-        {screen.kind === 'feed' && renderTopics(tabTopics(tabs[activeTab].posts), topicOf[activeTab])}
       </div>
       <div className="feed-body">
         {screen.kind === 'feed' && (
@@ -874,7 +780,7 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
           getRootElement={getMenuRoot}
           getMenuElement={getMenuElement}
           getLayout={getMenuLayout}
-          className="feed-post-menu"
+          className="MessageContextMenu fluid with-reactions feed-post-menu"
           autoClose
           withPortal
           onClose={() => {
@@ -883,37 +789,59 @@ const Feed = ({ variant, initialScreen = 'feed', onClose }: OwnProps) => {
             else setMenuPost(undefined);
           }}
         >
-          {menuPost.isReport ? [
-            <MenuItem
-              icon="arrow-left"
-              onClick={() => {
-                menuSwitchRef.current = true;
-                setMenuPost({ ...menuPost, isReport: false });
-              }}
-            >
-              Назад
-            </MenuItem>,
-            <MenuSeparator />,
-            ...REPORT_REASONS.map((r) => (
-              <MenuItem onClick={() => void report(menuPost.post, r.id)}>{r.text}</MenuItem>
-            )),
-          ] : postActions(menuPost.post).flatMap((a) => [
-            'isSeparated' in a && a.isSeparated && <MenuSeparator />,
-            <MenuItem
-              icon={a.icon}
-              destructive={a.isDestructive}
-              onClick={() => {
-                if (a.id !== 'report') {
-                  runAction(a.id, menuPost.post);
-                  return;
-                }
-                menuSwitchRef.current = true;
-                setMenuPost({ ...menuPost, isReport: true });
-              }}
-            >
-              {a.text}
-            </MenuItem>,
-          ])}
+          {/* Web A's message menu: the reactions bar on top (the feed has one reaction, the like), then the items */}
+          {!menuPost.isReport && isSignedIn() && !menuPost.post.own && (
+            <div className="ReactionSelector">
+              <div className="ReactionSelector__bubble-small" />
+              <div className="ReactionSelector__items-wrapper">
+                <div className="ReactionSelector__bubble-big" />
+                <div className="ReactionSelector__items">
+                  <div className="ReactionSelector__reactions">
+                    <div
+                      className={buildClassName(reactionStyles.root, menuPost.post.liked && reactionStyles.chosen)}
+                      role="button"
+                      aria-label="Нравится"
+                      onClick={() => handleLike(menuPost.post)}
+                    >
+                      <span className="feed-menu-reaction">❤️</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="MessageContextMenu_items scrollable-content custom-scroll">
+            {menuPost.isReport ? [
+              <MenuItem
+                icon="arrow-left"
+                onClick={() => {
+                  menuSwitchRef.current = true;
+                  setMenuPost({ ...menuPost, isReport: false });
+                }}
+              >
+                Назад
+              </MenuItem>,
+              <MenuSeparator />,
+              ...REPORT_REASONS.map((r) => (
+                <MenuItem onClick={() => void report(menuPost.post, r.id)}>{r.text}</MenuItem>
+              )),
+            ] : postActions(menuPost.post).map((a) => (
+              <MenuItem
+                icon={a.icon}
+                destructive={a.isDestructive}
+                onClick={() => {
+                  if (a.id !== 'report') {
+                    runAction(a.id, menuPost.post);
+                    return;
+                  }
+                  menuSwitchRef.current = true;
+                  setMenuPost({ ...menuPost, isReport: true });
+                }}
+              >
+                {a.text}
+              </MenuItem>
+            ))}
+          </div>
         </Menu>
       )}
       {viewer && <FeedViewer images={viewer.images} index={viewer.index} onClose={closeViewer} />}

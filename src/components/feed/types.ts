@@ -1,0 +1,152 @@
+// The Телёнок feed API (telenok/server/openapi.yaml): the shapes the feed reads.
+
+export type FeedEntityKind = 'bold' | 'italic' | 'underline' | 'strike' | 'spoiler' | 'code' | 'pre' | 'url'
+  | 'text_url' | 'mention' | 'hashtag' | 'cashtag' | 'email' | 'phone' | 'blockquote';
+
+export interface FeedEntity {
+  kind: FeedEntityKind;
+  offset: number; // UTF-16
+  length: number;
+  url?: string;
+}
+
+export interface FeedAuthor {
+  id: string;
+  account?: 'channel' | 'user';
+  tg_id?: number;
+  name: string;
+  handle: string;
+  verified: boolean;
+  initials: string;
+  hue: number;
+  subscribers?: number;
+  avatar_url?: string | null;
+}
+
+export interface FeedImage {
+  url: string;
+  width: number;
+  height: number;
+  placeholder: number[];
+}
+
+export interface FeedVideo {
+  url: string;
+  poster: FeedImage;
+  duration: number;
+}
+
+export interface FeedLink {
+  url: string;
+  site: string;
+  title: string;
+  description: string;
+  image?: FeedImage | null;
+}
+
+export interface FeedPoll {
+  question: string;
+  options: string[];
+  votes: number[];
+  voters: number;
+  multiple: boolean;
+}
+
+export type FeedMedia =
+  | { photo: { _0: FeedImage } }
+  | { album: { _0: FeedImage[] } }
+  | { video: { _0: FeedVideo } }
+  | { link: { _0: FeedLink } }
+  | { poll: { _0: FeedPoll } };
+
+export interface CommentAuthor {
+  id: number;
+  kind: 'user' | 'channel';
+  name: string;
+  username?: string | null;
+  initials: string;
+  hue: number;
+  avatar_url?: string | null;
+}
+
+export interface FeedPost {
+  id: string;
+  author: FeedAuthor;
+  channel_message_id: number;
+  published_at: string;
+  text: string;
+  entities: FeedEntity[];
+  all_entities?: FeedEntity[];
+  media?: FeedMedia | null;
+  stats: { likes: number; comments: number; shares: number; views: number };
+  discussion?: { group_id: number; top_message_id: number } | null;
+  liked?: boolean;
+  reaction_counts?: Record<string, number>;
+  top_commenters?: CommentAuthor[];
+  status?: 'visible' | 'pending' | 'review' | 'hidden';
+  own?: boolean;
+  moderation_note?: string;
+  /** The signed-in reader follows the author in Телёнок (the «Подписки» tab). */
+  following?: boolean;
+  /** «Мои» (GET /v1/feed/mine): what readers did with the post in Телёнок. */
+  activity?: PostActivity;
+  /** A post read from the reader's own Telegram channel (the web client's «Подписки»): its chat. */
+  tg_chat_id?: string;
+}
+
+/** What readers did with a post in Телёнок's clients (the author's own reading left out). */
+export interface PostActivity {
+  impressions: number;
+  readers: number;
+  read_through: number;
+  likes: number;
+  comments: number;
+  channel_opens: number;
+  shares: number;
+  show_less: number;
+}
+
+export interface MineWeek {
+  days: number;
+  since: string;
+  posts: number;
+  activity: PostActivity;
+}
+
+/** Why a page is empty (GET /v1/feed/subscriptions). */
+export interface FeedEmpty {
+  kind: 'guest' | 'no_follows' | 'no_posts';
+  text: string;
+}
+
+export interface FeedPage {
+  items: FeedPost[];
+  next_cursor: string | null;
+  empty?: FeedEmpty | null;
+  /** «Мои»: the last 7 days over all the reader's posts, on the first page. */
+  week?: MineWeek | null;
+}
+
+export interface ScoredComment {
+  message_id: number;
+  reply_to?: number | null;
+  date: string;
+  score: number;
+  folded: boolean;
+  replies: number;
+  reactions: number;
+  from_channel: boolean;
+  text: string;
+  entities: FeedEntity[];
+  author?: CommentAuthor | null;
+  reaction_counts?: Record<string, number>;
+}
+
+export interface CommentsPage {
+  post_id: string;
+  count: number;
+  comments: ScoredComment[];
+}
+
+/** «Новое» is the ranked feed, «Подписки» the channels the reader follows, «Мои» the reader's own posts. */
+export type FeedScope = 'for_you' | 'subscriptions' | 'mine';

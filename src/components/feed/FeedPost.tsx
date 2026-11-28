@@ -5,6 +5,7 @@
 
 import { memo, useEffect, useRef, useState } from '../../lib/teact/teact';
 
+import type { NativeInfo, NativeSource } from './native';
 import type { FeedImage, FeedPost as FeedPostType } from './types';
 
 import buildClassName from '../../util/buildClassName';
@@ -38,6 +39,8 @@ type OwnProps = {
   onVisibility?: (post: FeedPostType, position: number, fraction: number) => void;
   /** «Подписаться» in the header while the reader does not follow the author. */
   onFollow?: (post: FeedPostType) => void;
+  /** Signed in to Telegram (the web client): the post's own reactions, views and «edited». */
+  native?: NativeSource;
 };
 
 const LONG_PRESS_MS = 480;
@@ -75,7 +78,10 @@ function Picture({
   image, ratio, className, onClick,
 }: { image: FeedImage; ratio?: number; className?: string; onClick?: () => void }) {
   const [isLoaded, setIsLoaded] = useState(false);
-  const r = ratio || Math.min(2.2, Math.max(0.8, image.width / Math.max(1, image.height)));
+  // As iOS 100031 (placeWide): a single picture is shown whole; its box takes the picture's shape, at most as
+  // tall as it is wide and no flatter than 0.3, and a picture of another shape sits in it over its blurred copy
+  const isWhole = !ratio;
+  const r = ratio || Math.min(1 / 0.3, Math.max(1, image.width / Math.max(1, image.height)));
   const gradient = placeholderGradient(image.placeholder);
   return (
     <div
@@ -85,9 +91,12 @@ function Picture({
       role="button"
       aria-label="Открыть фото"
     >
+      {isWhole && (
+        <span className="feed-picture-backdrop" style={`background-image: url("${image.url}")`} aria-hidden />
+      )}
       <img
         src={image.url}
-        className={buildClassName('full-media', 'feed-fade', isLoaded && 'feed-fade-shown')}
+        className={buildClassName('full-media', 'feed-fade', isLoaded && 'feed-fade-shown', isWhole && 'feed-whole')}
         alt=""
         loading="lazy"
         decoding="async"
@@ -100,7 +109,7 @@ function Picture({
 
 const FeedPost = ({
   post, position, isFull, noComments,
-  onLike, onOpenComments, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, onFollow,
+  onLike, onOpenComments, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, onFollow, native,
 }: OwnProps) => {
   const ref = useRef<HTMLDivElement>();
   const [isExpanded, setIsExpanded] = useState(Boolean(isFull));
@@ -116,6 +125,43 @@ const FeedPost = ({
   }, [onVisibility, post, position]);
 
   const isLive = !post.status || post.status === 'visible';
+
+  // A channel's post read with the reader's own Telegram session, as the iOS feed does
+  const [nativeInfo, setNativeInfo] = useState<NativeInfo | undefined>();
+  useEffect(() => {
+    if (!native || !isLive || isPersonPost(post)) return undefined;
+    let isCurrent = true;
+    void native.load(post).then((info) => {
+      if (isCurrent) setNativeInfo(info);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [native, post, isLive]);
+
+  const react = (emoji: string, isChosen: boolean) => {
+    if (!native || !nativeInfo) return;
+    // At once on the card, then Telegram's own numbers
+    const others = nativeInfo.reactions.filter((r) => r.emoji !== emoji);
+    const was = nativeInfo.reactions.find((r) => r.emoji === emoji);
+    const count = Math.max(0, (was?.count || 0) + (isChosen ? -1 : 1));
+    setNativeInfo({
+      ...nativeInfo,
+      reactions: (count ? [...others, { emoji, count, chosen: !isChosen }] : others).sort((a, b) => b.count - a.count),
+    });
+    void native.react(post, emoji, isChosen).then((info) => {
+      if (info) setNativeInfo(info);
+    });
+  };
+  const like = (onlyLike?: boolean) => {
+    if (!nativeInfo) {
+      onLike(post, onlyLike);
+      return;
+    }
+    const heart = nativeInfo.reactions.find((r) => r.emoji === '❤' || r.emoji === '❤️');
+    if (onlyLike && heart?.chosen) return;
+    react(heart?.emoji || '❤', Boolean(heart?.chosen));
+  };
   const media = post.media;
   // The hashtags at the end go: the first one is the topic under the author's name, as iOS
   const topic = postTopic(post);
@@ -161,7 +207,7 @@ const FeedPost = ({
     if (now - gestureRef.current.lastTap < DOUBLE_TAP_MS) {
       gestureRef.current.lastTap = 0;
       setBurstKey((k) => k + 1);
-      onLike(post, true);
+      like(true);
     } else {
       gestureRef.current.lastTap = now;
     }
@@ -206,7 +252,7 @@ const FeedPost = ({
           </div>
           {/* The quiet line: the topic, as iOS; else the @username; nothing for a channel without one */}
           {topic ? <div className="feed-handle feed-topic">{topic}</div>
-            : (post.author.handle || isPersonPost(post)) && <div className="feed-handle">{authorLine(post)}</div>}
+            : authorLine(post) && <div className="feed-handle">{authorLine(post)}</div>}
         </div>
       </div>
     );
@@ -353,18 +399,32 @@ const FeedPost = ({
   function renderMeta() {
     return (
       <span className="MessageMeta" dir="ltr">
-        {isLive && Boolean(post.stats.views) && (
+        {isLive && Boolean(nativeInfo?.views ?? post.stats.views) && (
           <>
             <i className="icon icon-eye" />
-            <span className="message-views">{formatCount(post.stats.views)}</span>
+            <span className="message-views">{formatCount(nativeInfo?.views ?? post.stats.views)}</span>
           </>
         )}
+        {nativeInfo?.isEdited && <span className="message-signature">изм.</span>}
         <span className="message-time">{formatStamp(post.published_at)}</span>
       </span>
     );
   }
 
   function renderReactions() {
+    if (nativeInfo) {
+      const pills = nativeInfo.reactions.map((r) => ({ ...r, isLike: false }));
+      return (
+        // As in Telegram: no reactions yet (or none allowed), no chip; the double tap and the menu still react
+        <FeedReactions
+          pills={pills}
+          onLike={() => like()}
+          onReact={(pill) => react(pill.emoji, pill.chosen)}
+        >
+          {renderMeta()}
+        </FeedReactions>
+      );
+    }
     const pills = isLive ? reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked }) : [];
     return (
       <FeedReactions pills={pills} withEmptyLike={isLive} onLike={() => onLike(post)}>
@@ -375,7 +435,8 @@ const FeedPost = ({
 
   function renderCommentButton() {
     const n = post.stats.comments || 0;
-    if (noComments || (!post.discussion && !n)) return undefined;
+    // No comments, no row (as a channel post with an empty thread in the feed)
+    if (noComments || !n) return undefined;
     const faces = (post.top_commenters || []).slice(0, 3);
     return (
       <div
@@ -393,7 +454,7 @@ const FeedPost = ({
             {faces.map((f) => <FeedAvatar author={f} size={32} />)}
           </div>
         )}
-        <div className="label" dir="auto">{n ? commentsLabel(n) : 'Прокомментировать'}</div>
+        <div className="label" dir="auto">{commentsLabel(n)}</div>
         <div className="CommentButton_right">
           <i className="icon icon-next CommentButton_icon-open" />
         </div>

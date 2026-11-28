@@ -16,13 +16,16 @@ import Feed from '../components/feed/Feed';
 import '../styles/index.scss';
 
 const tg = getWebApp();
+const TELENOK_ACCENT = '#3E88F7';
 
 /**
- * Web A's light or dark palette, then the messenger's own surfaces, texts and accent from themeParams
+ * Web A's light or dark palette, then the messenger's own surfaces and texts from themeParams
  * on top.
  */
 function themeOverrides(isDark: boolean, params: Record<string, string | undefined> = {}) {
-  const accent = params.button_color || params.accent_text_color;
+  // Телёнок's accent stays its own blue in both themes (as the app, the landing and the web client);
+  // the messenger's own surfaces and texts come from themeParams
+  const accent = TELENOK_ACCENT;
   const text = params.text_color;
   const hint = params.hint_color;
   const bubble = params.section_bg_color || params.bg_color;
@@ -32,16 +35,16 @@ function themeOverrides(isDark: boolean, params: Record<string, string | undefin
     '--color-text': text,
     '--color-text-secondary': hint,
     '--color-text-meta': hint,
-    '--color-links': params.link_color,
+    '--color-links': accent,
     '--color-primary': accent,
-    '--color-primary-foreground': params.button_text_color,
+    '--color-primary-foreground': '#ffffff',
     '--color-borders': params.section_separator_color,
     '--color-error': params.destructive_text_color,
     '--message-incoming-background': bubble,
     '--message-incoming-text': text,
     '--message-incoming-secondary': hint,
     '--message-incoming-meta': hint,
-    '--message-incoming-links': params.link_color,
+    '--message-incoming-links': accent,
     '--message-incoming-accent': accent,
     '--message-incoming-control': accent,
   };

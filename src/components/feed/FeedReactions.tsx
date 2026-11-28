@@ -18,16 +18,22 @@ type OwnProps = {
   /** An outline heart when nobody reacted yet: one tap likes. */
   withEmptyLike?: boolean;
   onLike?: NoneToVoidFunction;
+  /** Telegram's own reactions (signed in): every capsule toggles its reaction. */
+  onReact?: (pill: ReactionPill) => void;
   children?: TeactNode;
 };
 
 const FeedReactions = ({
-  pills, withEmptyLike, onLike, children,
+  pills, withEmptyLike, onLike, onReact, children,
 }: OwnProps) => {
   return (
     <div className="Reactions feed-reactions">
       {pills.map((p) => (
-        <ReactionCapsule key={p.emoji} pill={p} onClick={p.isLike ? onLike : undefined} />
+        <ReactionCapsule
+          key={p.emoji}
+          pill={p}
+          onClick={onReact ? () => onReact(p) : (p.isLike ? onLike : undefined)}
+        />
       ))}
       {withEmptyLike && !pills.length && (
         <button
