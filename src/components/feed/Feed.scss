@@ -1,0 +1,1500 @@
+// The feed on Web A's tokens: its colours (--color-*), message bubble variables (--message-*),
+// radii and fonts. Only the layout of a feed card differs from a chat: the bubble spans the column,
+// the channel's avatar and name sit in its header, media go edge to edge.
+
+// The seven peer colours (names, reply bars), light and dark: Web A takes them from the server config.
+:root {
+  --color-peer-0: #cc5049;
+  --color-peer-1: #d67722;
+  --color-peer-2: #955cdb;
+  --color-peer-3: #40a920;
+  --color-peer-4: #309eba;
+  --color-peer-5: #368ad1;
+  --color-peer-6: #c7508b;
+
+  @for $i from 0 through 6 {
+    --color-peer-bg-#{$i}: color-mix(in srgb, var(--color-peer-#{$i}) 10%, transparent);
+    --color-peer-bg-active-#{$i}: color-mix(in srgb, var(--color-peer-#{$i}) 20%, transparent);
+  }
+}
+
+html.theme-dark .TelenokFeed {
+  --feed-capsule: #2c2c31;
+  --feed-capsule-pill: #46464a;
+  --feed-capsule-edge: rgba(255, 255, 255, 0.04);
+  --feed-compose: #3e88f7;
+  --feed-hairline: var(--color-background-secondary);
+}
+
+// Telegram iOS's night theme keeps the day's name colours on the cards and in the comments
+html.theme-dark .TelenokFeed.feed-miniapp {
+  --color-peer-0: #cc5049;
+  --color-peer-1: #d67722;
+  --color-peer-2: #955cdb;
+  --color-peer-3: #40a920;
+  --color-peer-4: #309eba;
+  --color-peer-5: #368ad1;
+  --color-peer-6: #c7508b;
+}
+
+html.theme-dark {
+  --color-peer-0: #ff8e86;
+  --color-peer-1: #ffa357;
+  --color-peer-2: #b18fff;
+  --color-peer-3: #4dd6bf;
+  --color-peer-4: #45e8d1;
+  --color-peer-5: #7ad4ff;
+  --color-peer-6: #ff7fd5;
+}
+
+.TelenokFeed {
+
+  // eye, person.2, checkmark.circle, heart, bubble.left, arrow.up.forward, hand.thumbsdown — outlined, as on iOS
+  $stroke: "fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'";
+  --feed-gutter: 0.5rem;
+  --feed-header-height: 3.5rem;
+  // The capsule's glass over the grouped background and the compose button, as on iOS
+  --feed-capsule: #ebebf0;
+  --feed-capsule-pill: #dbdbe0;
+  --feed-capsule-edge: rgba(0, 0, 0, 0.035);
+  --feed-compose: #0088ff;
+  // The card's hairline over the comments bar (the bubble's polls separator)
+  --feed-hairline: var(--color-borders);
+
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+
+  color: var(--color-text);
+
+  background: var(--feed-background, var(--color-background-secondary));
+
+  .feed-header {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    align-items: center;
+
+    height: var(--feed-header-height);
+    padding: 0 0.5rem 0 0.75rem;
+
+    background: var(--color-background);
+
+    .Button.round {
+      flex-shrink: 0;
+    }
+  }
+
+  .feed-title {
+    overflow: hidden;
+    flex: 1;
+
+    margin: 0 0 0 0.25rem;
+
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // The iOS feed's header A (TelenokFeedHeaderSwitch / HorizontalTabsComponent): the tabs in a glass capsule
+  // 40 high and at least 228 wide in the middle of the screen, 15-point medium titles 16 in from their pill, the
+  // selected one a grey pill 3 in from the capsule; «Написать» a round 44-point button on the right, level with it.
+  .feed-header:has(.feed-switch) {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0;
+
+    height: auto;
+    padding: 0.3125rem 1rem 0.1875rem;
+
+    background: transparent;
+  }
+
+  .feed-switch {
+    display: flex;
+    grid-column: 2;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .feed-tabs {
+    --color-primary: var(--color-text);
+    --color-primary-opacity: transparent;
+    --color-text-secondary: var(--color-text);
+    --tab-radius: 1.0625rem;
+
+    flex-shrink: 0;
+
+    min-width: 14.25rem;
+    height: 2.5rem;
+    margin: 0;
+    padding: 0.1875rem;
+    border-radius: 1.25rem;
+
+    background: var(--feed-capsule);
+    box-shadow: inset 0 0 0 1px var(--feed-capsule-edge), 0 1px 6px rgba(0, 0, 0, 0.04);
+
+    // The tabs, and their highlighted copies in Web A's clipped layer
+    > div:not(:last-child),
+    > div:last-child > div {
+      flex: 1 1 auto;
+
+      height: 2.125rem;
+      padding: 0 1rem;
+
+      font-size: 0.9375rem;
+      font-weight: var(--font-weight-medium);
+      line-height: 2.125rem;
+      color: var(--color-text);
+
+      &:hover {
+        opacity: 1;
+      }
+    }
+
+    // Web A's highlighted copy of the tabs, clipped to the selected one: the grey pill
+    > div:last-child {
+      padding: 0.1875rem;
+      background: var(--feed-capsule-pill);
+    }
+  }
+
+  .feed-compose {
+    cursor: pointer;
+
+    display: flex;
+    grid-column: 3;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+
+    color: #fff;
+
+    // iOS keeps the blue button in the night theme too (where Telegram's button colour may be white)
+    background: var(--feed-compose);
+
+    // SF Symbols' square.and.pencil, as the iOS button draws it
+    &::before {
+      content: "";
+
+      width: 1.5rem;
+      height: 1.5rem;
+
+      background: currentColor;
+
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.5H7.2A3.2 3.2 0 004 7.7v9.1A3.2 3.2 0 007.2 20h9.1a3.2 3.2 0 003.2-3.2V13'/%3E%3Cpath d='M17.6 3.6a2 2 0 012.8 2.8l-7.7 7.7-3.6.8.8-3.6z'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .icon {
+      display: none;
+    }
+  }
+
+  // The Mini App's feed scrolls under the capsule, as the iOS list under its bar: the page's colour behind the
+  // capsule, fading out over 14 points below it
+  &.feed-miniapp .feed-header:has(.feed-switch) {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: 0;
+    left: 0;
+
+    padding-bottom: 1.0625rem;
+
+    background:
+ linear-gradient(
+      var(--color-background-secondary) calc(100% - 1.25rem),
+      color-mix(in srgb, var(--color-background-secondary) 85%, transparent) calc(100% - 0.875rem),
+      transparent
+    );
+  }
+
+  &.feed-miniapp:has(.feed-switch) .feed-list {
+    padding-top: 3.5625rem;
+  }
+
+  &.feed-miniapp:has(.feed-switch) .feed-pull {
+    top: 3.75rem;
+  }
+
+  // The topic chips under the switch, as the iOS strip (HorizontalTabsComponent, the chat list's folders):
+  // «Все» and the posts' first hashtags; shown only when there are any
+  .feed-topics {
+    --color-primary: var(--color-text);
+    --color-primary-opacity: transparent;
+    --color-text-secondary: var(--color-text-secondary);
+    --tab-radius: 1rem;
+
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+
+    height: 2.25rem;
+    margin: 0.5rem -1rem 0;
+    padding: 0 0.75rem;
+
+    > div:not(:last-child),
+    > div:last-child > div {
+      flex: 0 0 auto;
+
+      height: 2rem;
+      padding: 0 0.875rem;
+
+      font-size: 0.9375rem;
+      font-weight: var(--font-weight-medium);
+      line-height: 2rem;
+    }
+
+    > div:last-child {
+      background: var(--feed-capsule-pill);
+    }
+  }
+
+  // With the chips the header is solid, the feed's colour with a soft edge under it: posts never show through
+  &.feed-miniapp .feed-header:has(.feed-topics) {
+    padding-bottom: 0.5rem;
+    background: var(--color-background-secondary);
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  }
+
+  &.feed-miniapp:has(.feed-topics) .feed-list {
+    padding-top: 6.8125rem;
+  }
+
+  &.feed-miniapp:has(.feed-topics) .feed-pull {
+    top: 7rem;
+  }
+
+  .feed-source {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    opacity: 0.7;
+  }
+
+  .feed-header:has(.feed-switch) .feed-menu {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  // «Мои» (TelenokFeedMineItems): the week's total card on top — the title 15 semibold 10 from the top, four
+  // columns of 20-point semibold numbers over 12-point captions, rows 48 apart; under each card a quiet line of
+  // 13-point numbers with SF Symbols' outline icons, three spaces apart.
+  .feed-week {
+    margin-bottom: 0.75rem;
+    padding: 0.625rem 0.6875rem 0.125rem;
+    border-radius: 1rem;
+    background: var(--message-incoming-background, var(--color-background));
+  }
+
+  .feed-week-title {
+    height: 1.75rem;
+    font-size: 0.9375rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.25rem;
+  }
+
+  .feed-week-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .feed-week-cell {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    height: 3rem;
+    padding-right: 0.25rem;
+
+    b {
+      overflow: hidden;
+
+      font-size: 1.25rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.5rem;
+      white-space: nowrap;
+    }
+
+    span {
+      overflow: hidden;
+
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: var(--color-text-secondary);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .feed-week-accent {
+    color: var(--color-links);
+  }
+
+  .feed-stats {
+    overflow: hidden;
+    display: flex;
+    gap: 0 0.75rem;
+
+    height: 1.125rem;
+    margin: -0.25rem 0.6875rem 0.75rem;
+
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--feed-stats-color, var(--color-text-secondary));
+    white-space: nowrap;
+  }
+
+  .feed-stat {
+    display: inline-flex;
+    gap: 0.125rem;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .feed-stat-accent {
+    color: var(--color-links);
+  }
+
+  .feed-stat-icon {
+    flex-shrink: 0;
+
+    width: 0.9375rem;
+    height: 0.9375rem;
+
+    background: currentColor;
+
+    mask: var(--feed-stat-icon) center / contain no-repeat;
+  }
+  .feed-stat-views { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Cpath d='M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3C/svg%3E"); }
+  .feed-stat-readers { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Ccircle cx='9' cy='8' r='3.4'/%3E%3Cpath d='M2.5 19.5c0-3.4 2.9-5.6 6.5-5.6s6.5 2.2 6.5 5.6z'/%3E%3Cpath d='M15.5 4.9a3.3 3.3 0 010 6.3M18 14.3c2.2.6 3.5 2.4 3.5 5.2H18'/%3E%3C/svg%3E"); }
+  .feed-stat-read { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.3l2.7 2.7L16 9.6'/%3E%3C/svg%3E"); }
+  .feed-stat-likes { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Cpath d='M12 20s-8-4.9-8-10.6A4.3 4.3 0 0112 7a4.3 4.3 0 018 2.4C20 15.1 12 20 12 20z'/%3E%3C/svg%3E"); }
+  .feed-stat-comments { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Cpath d='M6.5 4.5h11a3 3 0 013 3v6.5a3 3 0 01-3 3H10l-4.5 3.5v-3.5h0a2.9 2.9 0 01-2-2.8V7.5a3 3 0 013-3z'/%3E%3C/svg%3E"); }
+  .feed-stat-opens { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Cpath d='M6.5 17.5L17.5 6.5M8.5 6.5h9v9'/%3E%3C/svg%3E"); }
+  .feed-stat-less { --feed-stat-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' #{$stroke}%3E%3Cpath d='M7.5 13.5V4.5H5a1.5 1.5 0 00-1.5 1.5v6A1.5 1.5 0 005 13.5zM7.5 13.5l3.6 6.2a1.9 1.9 0 003.4-1.5l-.9-3.7h4.6a2.2 2.2 0 002.2-2.6l-1.2-5.5a2.6 2.6 0 00-2.6-1.9H7.5'/%3E%3C/svg%3E"); }
+
+  .feed-body {
+    position: relative;
+    overflow: hidden;
+    flex: 1;
+    min-height: 0;
+  }
+
+  // Pull to refresh (usePullToRefresh writes its transform and opacity)
+  .feed-pull {
+    pointer-events: none;
+
+    position: absolute;
+    z-index: 2;
+    top: 0.5rem;
+    left: 50%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-left: -1.125rem;
+    border-radius: 50%;
+
+    font-size: 1.25rem;
+    color: var(--color-text-secondary);
+
+    opacity: 0;
+    background: var(--color-background);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+
+    .icon {
+      transition: transform 150ms ease;
+    }
+
+    &.is-armed .icon {
+      transform: rotate(180deg);
+    }
+
+    .feed-pull-spinner {
+      --spinner-size: 1.25rem;
+    }
+  }
+
+  .feed-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    height: 100%;
+
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .feed-list {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: var(--feed-gutter) var(--feed-gutter) 6rem;
+  }
+
+  &.feed-miniapp .feed-list {
+    padding-top: 0.5rem;
+  }
+
+  // MARK: the post bubble
+
+  .Message.feed-post {
+    --max-width: 100%;
+
+    display: block;
+    margin-bottom: 0.75rem;
+    padding-left: 0;
+
+    > .message-content-wrapper {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .message-content {
+      --border-radius-messages: 1rem;
+      --border-top-left-radius: 1rem;
+      --border-top-right-radius: 1rem;
+      --border-bottom-left-radius: 1rem;
+      --border-bottom-right-radius: 1rem;
+
+      overflow: hidden;
+
+      width: 100%;
+      max-width: 100%;
+      padding: 0;
+      border-radius: 1rem;
+
+      box-shadow: none;
+    }
+
+    .content-inner {
+      min-width: 0;
+      padding: 0;
+    }
+  }
+
+  // The card's header (TelenokFeedPostItem): a 36-point avatar 11 in from the card's corner, the name 15 semibold
+  // in its colour and the quiet line 13 under it, centred on the avatar; the card goes on 9 under the avatar.
+  .feed-post-header {
+    cursor: var(--custom-cursor, pointer);
+
+    display: flex;
+    gap: 0.625rem;
+    align-items: center;
+
+    padding: 0.6875rem 0.6875rem 0.5625rem;
+  }
+
+  .feed-post-avatar {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  // Header A's «+»: the accent circle with a white plus on the avatar's corner, ringed in the card's colour
+  .feed-follow {
+    cursor: var(--custom-cursor, pointer);
+
+    position: absolute;
+    z-index: 1;
+    right: -0.1875rem;
+    bottom: -0.1875rem;
+
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0;
+    border: 2px solid var(--message-incoming-background, var(--color-background));
+    border-radius: 50%;
+
+    background: var(--color-links) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 3.6v6.8M3.6 7h6.8' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.625rem;
+    }
+
+    &:active {
+      opacity: 0.7;
+    }
+  }
+
+  .feed-post-who {
+    overflow: hidden;
+    min-width: 0;
+    line-height: 1.125rem;
+
+    .message-title {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+
+      margin: 0 0 0.0625rem;
+
+      font-size: 0.9375rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.125rem;
+      color: var(--accent-color);
+    }
+
+    .VerifiedIcon {
+      --color-fill: var(--color-primary);
+      --color-checkmark: var(--color-white);
+
+      flex-shrink: 0;
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+
+  .feed-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .feed-handle {
+    overflow: hidden;
+
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    color: var(--color-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .feed-avatar {
+    .inner {
+      background-image: linear-gradient(var(--feed-avatar-top, var(--color-user)), var(--color-user));
+    }
+
+    .avatar-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .feed-avatar-anon .inner {
+    font-size: 1.125rem;
+    background: var(--color-text-secondary);
+  }
+
+  .feed-media {
+    overflow: hidden;
+    margin: 0;
+  }
+
+  .feed-picture {
+    cursor: var(--custom-cursor, pointer);
+
+    position: relative;
+
+    overflow: hidden;
+    display: block;
+
+    width: 100%;
+    max-height: 32rem;
+    border-radius: 0;
+
+    background-color: var(--color-background-secondary);
+    background-size: cover;
+
+    .full-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .feed-fade {
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+  }
+
+  .feed-fade-shown {
+    opacity: 1;
+  }
+
+  .feed-album {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .feed-album-item {
+    position: relative;
+  }
+
+  .feed-album-wide {
+    grid-column: 1 / -1;
+  }
+
+  .feed-album-more {
+    pointer-events: none;
+
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-semibold);
+    color: #fff;
+
+    background: rgba(0, 0, 0, 0.4);
+  }
+
+  .feed-video-poster {
+    position: relative;
+
+    .icon-play {
+      pointer-events: none;
+
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  .feed-duration {
+    pointer-events: none;
+
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.75rem;
+
+    font-size: 0.75rem;
+    color: #fff;
+
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .feed-video video {
+    display: block;
+    width: 100%;
+    max-height: 32rem;
+    background: #000;
+  }
+
+  // The chat's 17-point text, 11 in from the card's sides; 7 under a picture
+  .feed-text {
+    padding: 0 0.6875rem;
+
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+
+    pre {
+      white-space: pre-wrap;
+    }
+  }
+
+  .feed-media + .feed-text {
+    padding-top: 0.3125rem;
+  }
+
+  .feed-read-more {
+    cursor: var(--custom-cursor, pointer);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-primary);
+    text-decoration: none;
+  }
+
+  .feed-spoiler-shown {
+    background: none;
+  }
+
+  .feed-webpage {
+    cursor: var(--custom-cursor, pointer);
+    margin-top: 0.5rem;
+    white-space: normal;
+
+    .feed-webpage-image {
+      max-height: 12rem;
+      margin-top: 0.375rem;
+      border-radius: 0.375rem;
+    }
+  }
+
+  .feed-poll {
+    margin-top: 0.5rem;
+    white-space: normal;
+  }
+
+  .feed-poll-question {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .feed-poll-kind,
+  .feed-poll-total {
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+  }
+
+  .feed-poll-option {
+    position: relative;
+    margin-bottom: 0.625rem;
+  }
+
+  .feed-poll-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .feed-poll-pct {
+    flex-shrink: 0;
+    width: 2.5rem;
+    font-weight: var(--font-weight-semibold);
+    text-align: right;
+  }
+
+  .feed-poll-bar {
+    display: block;
+
+    height: 0.25rem;
+    margin: 0.25rem 0 0 3rem;
+    border-radius: 0.125rem;
+
+    background: var(--color-primary);
+  }
+
+  // The chat's status line under the text: the reaction buttons, the views and the time, 6 above the card's end
+  .feed-footer {
+    padding: 0.25rem 0.6875rem 0.4375rem;
+  }
+
+  .feed-media + .feed-footer {
+    padding-top: 0.5rem;
+  }
+
+  .feed-text strong {
+    font-weight: var(--font-weight-semibold, 600);
+  }
+
+  .MessageMeta .icon-eye {
+    margin: 0 0.1875rem 0 0;
+    font-size: 1rem;
+  }
+
+  // Telegram's comments footer of a channel post: a hairline, 40 high, the last commenters' 30-point faces 20 apart
+  // from 13 in, «N комментариев» 17 regular in the accent, the arrow 33 from the right
+  .feed-post .message-content .CommentButton {
+    position: relative;
+
+    width: 100%;
+    height: 2.5rem;
+    margin: 0;
+    padding: 0 2.5rem 0 0.75rem;
+    border-top: 0;
+    border-radius: 0;
+
+    font-size: 1.0625rem;
+    font-weight: normal;
+    line-height: 2.5rem;
+    color: var(--color-links);
+
+    background: transparent;
+
+    &::after {
+      content: "";
+
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      transform-origin: top;
+      transform: scaleY(0.34);
+
+      height: 1px;
+
+      background: var(--feed-hairline);
+    }
+
+    &::before {
+      display: none;
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    }
+
+    .feed-comments-icon {
+      display: block;
+
+      width: 1.5rem;
+      margin: 0 0.5rem 0 0.125rem;
+
+      font-size: 1.5rem;
+      line-height: 2.5rem;
+    }
+
+    .recent-repliers {
+      margin: 0 0.5625rem 0 0;
+
+      .Avatar {
+        margin-top: -1px;
+        border: 0.125rem solid var(--message-incoming-background, var(--color-background));
+
+        &:not(:first-child) {
+          margin-inline-start: -0.75rem;
+        }
+      }
+    }
+
+    // The chat's comments arrow: a bold 7×12 chevron 17 from the card's right edge
+    .CommentButton_right {
+      position: absolute;
+      top: 0;
+      right: 1.0625rem;
+
+      display: flex;
+      align-items: center;
+
+      width: 0.5rem;
+      height: 2.5rem;
+
+      &::before {
+        content: "";
+
+        width: 0.5rem;
+        height: 0.8125rem;
+
+        background: var(--color-links);
+
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 13'%3E%3Cpath d='M1.2 1.2l5.3 5.3-5.3 5.3' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+    }
+
+    .CommentButton_icon-open {
+      display: none;
+    }
+  }
+
+  .feed-burst {
+    pointer-events: none;
+
+    position: absolute;
+    top: 50%;
+    left: 50%;
+
+    font-size: 5rem;
+
+    animation: feed-burst 0.8s ease-out forwards;
+  }
+
+  .feed-status {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+
+    margin: 0 0.75rem 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+
+    font-size: 0.875rem;
+
+    background: var(--color-background-secondary);
+
+    &.feed-status-hidden {
+      color: var(--color-error);
+    }
+  }
+
+  .feed-status-dot {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--color-primary);
+    border-top-color: transparent;
+    border-radius: 50%;
+
+    animation: feed-spin 0.8s linear infinite;
+  }
+
+  .feed-hidden-post {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    margin-bottom: var(--feed-gutter);
+    padding: 0.875rem 1rem;
+    border-radius: var(--border-radius-messages);
+
+    color: var(--color-text-secondary);
+
+    background: var(--color-background);
+  }
+
+  .feed-link-button {
+    cursor: var(--custom-cursor, pointer);
+
+    padding: 0;
+    border: 0;
+
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-primary);
+
+    background: none;
+  }
+
+  // MARK: states
+
+  .feed-state,
+  .feed-page-card {
+    margin: 0.5rem 0;
+    padding: 1.5rem 1.25rem;
+    border-radius: var(--border-radius-messages);
+
+    text-align: center;
+
+    background: var(--color-background);
+
+    .Button {
+      margin-top: 0.75rem;
+    }
+  }
+
+  .feed-page-card {
+    text-align: left;
+  }
+
+  .feed-state-title {
+    margin-bottom: 0.5rem;
+    font-size: 1.125rem;
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .feed-state-text,
+  .feed-page-note {
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
+
+  .feed-page-note {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .feed-steps {
+    margin: 1rem 0 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .feed-step {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .feed-step-n {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-white);
+
+    background: var(--color-primary);
+  }
+
+  .feed-plain-button {
+    color: var(--color-primary);
+  }
+
+  .feed-service {
+    display: block;
+
+    margin: 0.75rem auto;
+    padding: 0.25rem 0.75rem;
+    border: 0;
+    border-radius: 1rem;
+
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+    text-align: center;
+
+    background: none;
+  }
+
+  .feed-loading {
+    display: flex;
+    justify-content: center;
+    padding: 1rem;
+
+    .Spinner {
+      --spinner-size: 2rem;
+    }
+  }
+
+  .feed-skeleton {
+    padding: 0.75rem;
+    border-radius: var(--border-radius-messages);
+    background: var(--color-background);
+
+    i {
+      display: block;
+
+      height: 0.75rem;
+      margin-top: 0.625rem;
+      border-radius: 0.375rem;
+
+      background: var(--color-background-secondary);
+
+      animation: feed-pulse 1.2s ease-in-out infinite alternate;
+
+      &:nth-of-type(2) {
+        width: 86%;
+      }
+
+      &:nth-of-type(3) {
+        width: 60%;
+      }
+    }
+  }
+
+  .feed-skeleton-head {
+    display: flex;
+    gap: 0.625rem;
+    align-items: center;
+
+    span {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 50%;
+      background: var(--color-background-secondary);
+    }
+
+    div {
+      flex: 1;
+    }
+
+    i {
+      width: 45%;
+      margin-top: 0.375rem;
+
+      &:nth-of-type(2) {
+        width: 25%;
+      }
+    }
+  }
+
+  // MARK: comments
+
+  .feed-comments {
+    padding-top: 0.25rem;
+  }
+
+  .feed-comments-head {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  .feed-chip {
+    padding: 0.25rem 0.625rem;
+    border: 0;
+    border-radius: 1rem;
+
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-white);
+
+    background: var(--action-message-bg, rgba(0, 0, 0, 0.25));
+
+    html.theme-dark & {
+      background: rgba(255, 255, 255, 0.14);
+    }
+  }
+
+  .feed-chip-link {
+    cursor: var(--custom-cursor, pointer);
+  }
+
+  // The tree (TelenokCommentTreeMetrics): a level is a 30-point step; the 34-point avatar 7 in, level with the
+  // bubble's bottom; a branch's 2-point line runs down the middle of its comment's avatar column and turns
+  // (radius 9) into each answer's avatar 3 short of it.
+  .feed-comments {
+    margin: 0 calc(-1 * var(--feed-gutter));
+  }
+
+  .feed-thread + .feed-thread {
+    margin-top: 0.375rem;
+  }
+
+  .feed-comment {
+    --feed-line: color-mix(in srgb, var(--color-text-secondary) 35%, transparent);
+    --feed-turn: 1.5rem;
+
+    position: relative;
+
+    display: flex;
+    gap: 0.375rem;
+    align-items: flex-end;
+
+    padding: 0 3rem 0.4375rem calc(var(--feed-depth, 0) * 1.875rem + 0.4375rem);
+
+    > .Avatar {
+      flex-shrink: 0;
+    }
+
+    .Message.feed-comment-message {
+      --max-width: 100%;
+
+      display: block;
+      flex: 1;
+
+      min-width: 0;
+      margin: 0;
+      padding-left: 0;
+    }
+
+    .message-content-wrapper {
+      max-width: 100%;
+    }
+
+    .message-content {
+      position: relative;
+
+      width: fit-content;
+      min-width: 6rem;
+      max-width: 100%;
+      border-bottom-left-radius: 0;
+
+      box-shadow: none;
+
+      // Telegram's tail of an incoming bubble, at its bottom left by the avatar
+      &::after {
+        content: "";
+
+        position: absolute;
+        bottom: 0;
+        left: -0.5rem;
+
+        width: 0.5625rem;
+        height: 1.0625rem;
+
+        background: var(--message-incoming-background, var(--color-background));
+
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M9 0v17H3a1 1 0 01-.68-1.74C4.5 13.27 6.05 11.11 6.95 8.78 8.12 5.77 8.81 2.84 9 0z'/%3E%3C/svg%3E") bottom left / 100% 100% no-repeat;
+      }
+    }
+
+    .message-title {
+      gap: 0.375rem;
+      color: var(--accent-color);
+    }
+
+    // The rank: a tinted pill at the name's right, as Telegram iOS shows «автор»
+    .admin-title {
+      margin-left: auto;
+      padding: 0 0.4375rem;
+      border-radius: 0.625rem;
+
+      font-size: 0.875rem;
+      font-weight: normal;
+      line-height: 1.25rem;
+      color: var(--color-peer-3);
+
+      background: color-mix(in srgb, var(--color-peer-3) 12%, transparent);
+    }
+
+    .text-content {
+      white-space: pre-wrap;
+    }
+  }
+
+  html.theme-dark & .feed-comment {
+    --feed-line: color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
+  }
+
+  .feed-tree-line,
+  .feed-tree-turn,
+  .feed-tree-own {
+    pointer-events: none;
+    position: absolute;
+    left: calc(var(--feed-level) * 1.875rem + 1.5rem - 1px);
+  }
+
+  .feed-tree-line {
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--feed-line);
+  }
+
+  .feed-tree-turn {
+    top: 0;
+    bottom: calc(0.4375rem + var(--feed-turn) - 1px);
+
+    width: calc(0.625rem + 1px);
+    border-bottom: 2px solid var(--feed-line);
+    border-left: 2px solid var(--feed-line);
+    border-bottom-left-radius: 0.5625rem;
+  }
+
+  .feed-tree-own {
+    bottom: 0;
+    width: 2px;
+    height: 0.1875rem;
+    background: var(--feed-line);
+  }
+
+  .feed-comment-more {
+    --feed-turn: 1.0625rem;
+
+    align-items: center;
+    height: calc(2.125rem + 0.4375rem);
+  }
+
+  .feed-continue {
+    margin-left: 0;
+  }
+
+  .feed-comment-likes {
+    margin-right: 0.375rem;
+  }
+
+  .feed-comment.feed-flash .message-content {
+    animation: feed-flash 1.6s ease-out;
+  }
+
+  .feed-folded-toggle {
+    cursor: var(--custom-cursor, pointer);
+
+    display: block;
+
+    margin: 0.25rem auto 0.5rem;
+    padding: 0.25rem 0;
+    border: 0;
+
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-secondary);
+
+    background: none;
+  }
+
+  .feed-comment-folded {
+    opacity: 0.65;
+  }
+
+  .feed-service-link {
+    color: var(--color-links);
+  }
+
+  // MARK: the write button, the viewer, the toast
+
+  .feed-fab {
+    position: absolute;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .feed-viewer {
+    touch-action: none;
+
+    position: fixed;
+    z-index: var(--z-media-viewer, 1000);
+    inset: 0;
+
+    overflow: hidden;
+
+    background: rgba(0, 0, 0, var(--feed-viewer-backdrop, 1));
+
+    animation: feed-fade-in 150ms ease-out;
+  }
+
+  .feed-viewer-track {
+    will-change: transform;
+    position: absolute;
+    inset: 0;
+  }
+
+  .feed-viewer-slide {
+    will-change: transform;
+
+    position: absolute;
+    top: 0;
+    transform-origin: 0 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100vw;
+    height: 100%;
+  }
+
+  .feed-viewer-header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    padding: 0.5rem;
+    padding-top: calc(0.5rem + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+
+    color: #fff;
+
+    background: linear-gradient(rgba(0, 0, 0, 0.45), transparent);
+
+    transition: opacity 200ms ease;
+  }
+
+  .feed-viewer-bare .feed-viewer-header {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .feed-viewer-counter {
+    margin-right: auto;
+    padding-left: 0.75rem;
+  }
+
+  .feed-viewer-image {
+    user-select: none;
+
+    max-width: 100%;
+    max-height: 100%;
+
+    object-fit: contain;
+
+    -webkit-user-drag: none;
+  }
+
+  .feed-viewer-nav {
+    cursor: var(--custom-cursor, pointer);
+
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+
+    padding: 1rem;
+    border: 0;
+
+    font-size: 1.75rem;
+    color: #fff;
+
+    background: none;
+  }
+
+  .feed-viewer-prev {
+    left: 0;
+  }
+
+  .feed-viewer-next {
+    right: 0;
+  }
+
+  .feed-toast {
+    position: absolute;
+    z-index: 20;
+    right: 1rem;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    left: 1rem;
+
+    max-width: 30rem;
+    margin: 0 auto;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+
+    font-size: 0.9375rem;
+    color: #fff;
+
+    background: var(--color-toast-background);
+  }
+}
+
+// The section of the web client: the column's width, no FAB shadow over the chat list
+.TelenokFeed.feed-column {
+  --feed-gutter: 0.375rem;
+}
+
+.TelenokFeed.feed-page .feed-list {
+  padding-top: 0.75rem;
+}
+
+@keyframes feed-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+
+  30% {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(-50%, -60%) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes feed-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 100vmax inset color-mix(in srgb, var(--color-primary) 18%, transparent);
+  }
+
+  100% {
+    box-shadow: none;
+  }
+}
+
+@keyframes feed-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes feed-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes feed-fade-in {
+  from {
+    opacity: 0;
+  }
+}

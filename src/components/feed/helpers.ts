@@ -1,0 +1,313 @@
+// Pure helpers of the feed: numbers, dates, names, colours, links, comment threads. They match the
+// first Mini App of the feed (telenok/server/webapp/render.js), so both draw the same post the same way.
+
+import type {
+  CommentAuthor, FeedAuthor, FeedEntity, FeedPost, ScoredComment,
+} from './types';
+
+/** 999, 1,2K, 12,4K, 124K, 1,5M — the counters of channel posts, as Telegram iOS shows views. */
+export function formatCount(value: number) {
+  const n = Math.max(0, Math.floor(Number(value) || 0));
+  const short = (v: number, unit: string) => {
+    const s = v < 100 ? (Math.floor(v * 10) / 10).toString() : Math.floor(v).toString();
+    return s.replace('.', ',') + unit;
+  };
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return short(n / 1000, 'K');
+  return short(n / 1_000_000, 'M');
+}
+
+const MONTHS = ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The time inside a bubble: «14:05» today, «вчера», «18 нояб.», «2 янв. 2025». */
+export function formatStamp(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((day(now) - day(d)) / 86_400_000);
+  if (diffDays <= 0) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (diffDays === 1) return 'вчера';
+  const date = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? date : `${date} ${d.getFullYear()}`;
+}
+
+/** «1 комментарий», «3 комментария», «5 комментариев». */
+export function plural(n: number, one: string, few: string, many: string) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+export function commentsLabel(n: number) {
+  return `${formatCount(n)} ${plural(n, 'комментарий', 'комментария', 'комментариев')}`;
+}
+
+// The seven avatar gradients (top, bottom) and name colours, in the same order as the iOS fork.
+const AVATAR = [
+  ['#FF885E', '#FF516A'],
+  ['#FFCD6A', '#FFA85C'],
+  ['#82B1FF', '#665FFF'],
+  ['#A0DE7E', '#54CB68'],
+  ['#53EDD6', '#28C9B7'],
+  ['#72D5FD', '#2A9EF1'],
+  ['#E0A2F3', '#D669ED'],
+];
+const NAME = {
+  light: ['#CC5049', '#D67722', '#955CDB', '#40A920', '#309EBA', '#368AD1', '#C7508B'],
+  dark: ['#FF8E86', '#FFA357', '#B18FFF', '#4DD6BF', '#45E8D1', '#7AD4FF', '#FF7FD5'],
+};
+
+export function colorIndex(hue: number) {
+  return Math.abs(Math.floor((Number(hue) || 0) * AVATAR.length)) % AVATAR.length;
+}
+
+export function avatarColors(hue: number) {
+  return AVATAR[colorIndex(hue)];
+}
+
+export function nameColor(hue: number, isDark: boolean) {
+  return NAME[isDark ? 'dark' : 'light'][colorIndex(hue)];
+}
+
+export function initials(name: string) {
+  const words = String(name || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const first = [...words[0]][0] || '';
+  const second = words.length > 1 ? [...words[1]][0] || '' : '';
+  return (first + second).toUpperCase();
+}
+
+export function isPersonPost(post: FeedPost) {
+  return post.author.account === 'user';
+}
+
+/** The person's own profile, or undefined without a username. */
+export function personUrl(post: FeedPost) {
+  return isPersonPost(post) && post.author.handle ? `https://t.me/${post.author.handle}` : undefined;
+}
+
+/** The public address of a post; undefined for a private channel or a person's post. */
+export function postLink(post: FeedPost) {
+  if (isPersonPost(post) || !post.author.handle) return undefined;
+  return `https://t.me/${post.author.handle}/${post.channel_message_id}`;
+}
+
+/** The post itself, also inside a private channel (by its id, for its members). */
+export function postUrl(post: FeedPost) {
+  if (isPersonPost(post)) return undefined;
+  if (post.author.handle) return `https://t.me/${post.author.handle}/${post.channel_message_id}`;
+  if (post.author.tg_id) return `https://t.me/c/${post.author.tg_id}/${post.channel_message_id}`;
+  return undefined;
+}
+
+export function channelUrl(post: FeedPost) {
+  if (isPersonPost(post)) return personUrl(post);
+  if (post.author.handle) return `https://t.me/${post.author.handle}`;
+  return postUrl(post);
+}
+
+/** The whole discussion at its first known comment. */
+export function commentsLink(post: FeedPost, firstCommentId?: number) {
+  if (isPersonPost(post)) return undefined;
+  const comment = firstCommentId && firstCommentId > 0 ? Math.floor(firstCommentId) : 1;
+  const msg = post.channel_message_id;
+  if (post.author.handle) return `https://t.me/${post.author.handle}/${msg}?comment=${comment}`;
+  if (post.author.tg_id) return `https://t.me/c/${post.author.tg_id}/${msg}?comment=${comment}`;
+  return undefined;
+}
+
+export function shareLink(post: FeedPost) {
+  const link = postLink(post);
+  return link ? `https://t.me/share/url?url=${encodeURIComponent(link)}` : undefined;
+}
+
+export function authorLine(post: FeedPost) {
+  if (post.author.handle) return `@${post.author.handle}`;
+  return isPersonPost(post) ? 'автор Телёнка' : 'канал';
+}
+
+/** A link the page may open: http(s), tg:, mailto:, tel:. Anything else is dropped. */
+export function safeUrl(raw?: string) {
+  const s = String(raw || '').trim();
+  if (!s) return undefined;
+  if (/^(https?:|tg:|mailto:|tel:)/i.test(s)) return s;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return undefined;
+  return `https://${s.replace(/^\/+/, '')}`;
+}
+
+export function reactionEmoji(key: string) {
+  if (key === 'paid') return '⭐';
+  if (!key || key.startsWith('custom:')) return undefined;
+  return key === '❤' ? '❤️' : key;
+}
+
+export interface ReactionPill {
+  emoji: string;
+  count: number;
+  chosen: boolean;
+  isLike: boolean;
+}
+
+/**
+ * Reaction pills, the biggest first. Our readers' likes (`likes` minus the channel's own counts) join
+ * the heart, which is chosen when this reader liked the post.
+ */
+export function reactionPills(
+  counts: Record<string, number> | undefined, like?: { likes: number; liked?: boolean },
+): ReactionPill[] {
+  const map = new Map<string, number>();
+  let telegram = 0;
+  Object.entries(counts || {}).forEach(([key, n]) => {
+    const count = Math.max(0, Math.floor(Number(n) || 0));
+    telegram += count;
+    const emoji = reactionEmoji(key);
+    if (!emoji || !count) return;
+    map.set(emoji, (map.get(emoji) || 0) + count);
+  });
+  if (like) {
+    const ours = Math.max(0, Math.floor(Number(like.likes) || 0) - telegram);
+    if (ours || like.liked || map.has('❤️')) map.set('❤️', (map.get('❤️') || 0) + ours);
+  }
+  return [...map.entries()]
+    .map(([emoji, count]) => ({
+      emoji, count, chosen: emoji === '❤️' && Boolean(like?.liked), isLike: Boolean(like) && emoji === '❤️',
+    }))
+    .filter((p) => p.count > 0 || p.chosen)
+    .sort((a, b) => b.count - a.count || Number(b.isLike) - Number(a.isLike));
+}
+
+/** Long posts are cut to this many characters behind «Подробнее». */
+export const COLLAPSE_CHARS = 700;
+
+export function collapsePoint(text: string) {
+  if (text.length <= COLLAPSE_CHARS * 1.25) return undefined;
+  const head = text.slice(0, COLLAPSE_CHARS);
+  const para = head.lastIndexOf('\n');
+  if (para > COLLAPSE_CHARS * 0.5) return para;
+  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (sentence > COLLAPSE_CHARS * 0.5) return sentence + 1;
+  const space = head.lastIndexOf(' ');
+  return space > 0 ? space : COLLAPSE_CHARS;
+}
+
+export function cutEntities(entities: FeedEntity[], end: number) {
+  return entities
+    .filter((e) => e.offset < end)
+    .map((e) => ({ ...e, length: Math.min(e.length, end - e.offset) }));
+}
+
+export function commenterName(comment: ScoredComment, post: FeedPost) {
+  if (comment.author?.name) return comment.author.name;
+  if (comment.from_channel) return post.author.name;
+  return 'Участник';
+}
+
+/** Who wrote a comment, for drawing: their profile, the channel for its own replies, or nobody. */
+export function commentFace(comment: ScoredComment, post: FeedPost): CommentAuthor | FeedAuthor | undefined {
+  if (comment.author) return comment.author;
+  if (comment.from_channel) return post.author;
+  return undefined;
+}
+
+export type Quote =
+  | { kind: 'post' }
+  | { kind: 'comment'; target: ScoredComment }
+  | { kind: 'missing'; id: number };
+
+/**
+ * The reply header of a comment in a thread: none for a comment on the post or for a reply to the
+ * root of its branch; the post; the comment it answers; or a placeholder when that one is not loaded.
+ */
+export function quoteFor(
+  comment: ScoredComment, byId: Map<number, ScoredComment>, post: FeedPost, branchRoot?: number,
+): Quote | undefined {
+  const to = comment.reply_to ?? undefined;
+  if (to === undefined) return undefined;
+  const top = post.discussion?.top_message_id;
+  if (top && to === top) return { kind: 'post' };
+  if (branchRoot !== undefined && to === branchRoot) return undefined;
+  const target = byId.get(to);
+  if (target) return { kind: 'comment', target };
+  return { kind: 'missing', id: to };
+}
+
+export interface CommentThread {
+  comment: ScoredComment;
+  replies: ScoredComment[];
+}
+
+/** Top-level comments best first (folded last), each with its replies of any depth, oldest first. */
+export function threads(comments: ScoredComment[]): CommentThread[] {
+  const byId = new Map(comments.map((c) => [c.message_id, c]));
+  const rootOf = (c: ScoredComment) => {
+    let cur = c;
+    const seen = new Set<number>();
+    let to = cur.reply_to ?? undefined;
+    while (to !== undefined && byId.has(to) && !seen.has(to)) {
+      seen.add(cur.message_id);
+      cur = byId.get(to)!;
+      to = cur.reply_to ?? undefined;
+    }
+    return cur;
+  };
+  const roots = new Map<number, CommentThread>();
+  comments.forEach((c) => {
+    const r = rootOf(c);
+    if (!roots.has(r.message_id)) roots.set(r.message_id, { comment: r, replies: [] });
+    if (r !== c) roots.get(r.message_id)!.replies.push(c);
+  });
+  const list = [...roots.values()];
+  list.forEach((t) => t.replies.sort((a, b) => a.message_id - b.message_id));
+  list.sort((a, b) => Number(a.comment.folded) - Number(b.comment.folded)
+    || b.comment.score - a.comment.score || a.comment.message_id - b.comment.message_id);
+  return list;
+}
+
+export function placeholderGradient(placeholder?: number[]) {
+  const [a, b] = placeholder || [];
+  if (a === undefined) return undefined;
+  const hex = (c: number) => `#${Number(c).toString(16).padStart(6, '0')}`;
+  return `linear-gradient(135deg, ${hex(a)}, ${hex(b === undefined ? a : b)})`;
+}
+
+export function formatDuration(sec: number) {
+  const s = Math.max(0, Math.round(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The first hashtag, as Telegram finds one: «#» at the start of a word, never inside a link
+ * («https://example.com/login#signin» has none). The iOS feed's topic of a post.
+ */
+export function firstHashtag(text: string, entities: FeedEntity[] = []) {
+  const tagged = entities.find((e) => e.kind === 'hashtag');
+  if (tagged) return text.slice(tagged.offset, tagged.offset + tagged.length);
+  const re = /(?<![\p{L}\p{N}_/#&=?.:%-])#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu;
+  for (const m of text.matchAll(re)) {
+    const before = text.slice(0, m.index);
+    const word = before.slice(before.search(/\S*$/u));
+    if (!word.includes('://') && !word.toLowerCase().startsWith('www.')) return m[0];
+  }
+  return undefined;
+}
+
+/** «#побережье» → «Побережье», «#new_york» → «New york». */
+export function topicTitle(hashtag: string) {
+  const word = hashtag.replace(/^#+/, '').replace(/_/g, ' ');
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+export function postTopic(post: FeedPost) {
+  const tag = firstHashtag(post.text || '', post.all_entities || post.entities || []);
+  return tag ? topicTitle(tag) : undefined;
+}
+
+/** The text without the hashtags at its end: the topic shows under the author's name instead. */
+export function withoutTrailingTags(text: string) {
+  const m = text.match(/(?:\s*#[\p{L}\p{N}_]+)+\s*$/u);
+  if (!m || m.index === undefined || !text.slice(0, m.index).trim()) return text;
+  return text.slice(0, m.index);
+}

@@ -1,0 +1,34 @@
+{
+  "name": "telenok-miniapp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The Телёнок feed Mini App",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": "^24.15 || ^26",
+    "npm": "^11 || ^12"
+  },
+  "browserslist": [
+    "baseline widely available"
+  ],
+  "scripts": {
+    "build": "vite build -c vite.feed.config.ts",
+    "dev": "vite -c vite.feed.config.ts"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.2"
+  },
+  "devDependencies": {
+    "autoprefixer": "10.6.1",
+    "postcss": "8.5.29",
+    "postcss-load-config": "6.0.1",
+    "postcss-smooth-corners": "0.1.1",
+    "sass": "1.105.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.4"
+  },
+  "overrides": {
+    "rolldown": "1.2.13"
+  }
+}

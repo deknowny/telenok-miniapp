@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#ffffff">
+  <title>Лента</title>
+  <style>
+    @layer reset, variables, ui, components;
+    @layer ui {
+      @layer tablist, spinner, button, input, layout;
+    }
+  </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div id="root" class="feed-root"></div>
+  <div id="portals"></div>
+  <noscript>Включите JavaScript, чтобы открыть ленту.</noscript>
+  <script type="module" src="./index.tsx"></script>
+</body>
+</html>
