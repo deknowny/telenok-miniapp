@@ -428,7 +428,7 @@ const FeedPost = ({
     }
     const pills = isLive ? reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked }) : [];
     return (
-      <FeedReactions pills={pills} withEmptyLike={isLive} onLike={() => onLike(post)}>
+      <FeedReactions pills={pills} onLike={() => onLike(post)}>
         {renderMeta()}
       </FeedReactions>
     );
@@ -452,7 +452,7 @@ const FeedPost = ({
         {!faces.length && <i className="icon icon-comments feed-comments-icon" />}
         {Boolean(faces.length) && (
           <div className="recent-repliers">
-            {faces.map((f) => <FeedAvatar author={f} size={32} />)}
+            {faces.map((f) => <FeedAvatar author={f} size={30} />)}
           </div>
         )}
         <div className="label" dir="auto">{commentsLabel(n)}</div>

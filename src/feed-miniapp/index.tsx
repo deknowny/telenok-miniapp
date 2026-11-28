@@ -18,45 +18,39 @@ import '../styles/index.scss';
 const tg = getWebApp();
 const TELENOK_ACCENT = '#3E88F7';
 
-/**
- * Web A's light or dark palette, then the messenger's own surfaces and texts from themeParams
- * on top.
- */
-function themeOverrides(isDark: boolean, params: Record<string, string | undefined> = {}) {
-  // Телёнок's accent stays its own blue in both themes (as the app, the landing and the web client);
-  // the messenger's own surfaces and texts come from themeParams
-  const accent = TELENOK_ACCENT;
-  const text = params.text_color;
-  const hint = params.hint_color;
-  const bubble = params.section_bg_color || params.bg_color;
-  const map: Record<string, string | undefined> = {
-    '--color-background': params.bg_color,
-    '--color-background-secondary': params.secondary_bg_color,
-    '--color-text': text,
-    '--color-text-secondary': hint,
-    '--color-text-meta': hint,
-    '--color-links': accent,
-    '--color-primary': accent,
+// The iOS feed's own surfaces (Telenok iOS 100031, measured on its screens): the screen behind the cards and the
+// card (an incoming channel bubble), in the light and the night theme. The Mini App looks the same in any
+// messenger, so neither these nor the accent come from themeParams; only light or dark does.
+const SURFACES = {
+  light: {
+    '--color-background': '#ffffff',
+    '--color-background-secondary': '#efeff4',
+    '--message-incoming-background': '#ffffff',
+  },
+  dark: {
+    '--color-background': '#1a1a1a',
+    '--color-background-secondary': '#000000',
+    '--message-incoming-background': '#1a1a1a',
+  },
+};
+
+function themeOverrides(isDark: boolean) {
+  const accent = {
+    '--color-links': TELENOK_ACCENT,
+    '--color-primary': TELENOK_ACCENT,
     '--color-primary-foreground': '#ffffff',
-    '--color-borders': params.section_separator_color,
-    '--color-error': params.destructive_text_color,
-    '--message-incoming-background': bubble,
-    '--message-incoming-text': text,
-    '--message-incoming-secondary': hint,
-    '--message-incoming-meta': hint,
-    '--message-incoming-links': accent,
-    '--message-incoming-accent': accent,
-    '--message-incoming-control': accent,
+    '--message-incoming-links': TELENOK_ACCENT,
+    '--message-incoming-accent': TELENOK_ACCENT,
+    '--message-incoming-control': TELENOK_ACCENT,
   };
-  const fromParams = Object.fromEntries(Object.entries(map).filter(([, v]) => Boolean(v))) as Record<string, string>;
-  return { ...(isDark ? palette.dark : palette.light), ...fromParams };
+  return { ...(isDark ? palette.dark : palette.light), ...(isDark ? SURFACES.dark : SURFACES.light), ...accent };
 }
 
 function applyTheme() {
   const isDark = tg && isMiniApp()
     ? tg.colorScheme === 'dark'
     : window.matchMedia('(prefers-color-scheme: dark)').matches;
-  switchTheme(isDark ? 'dark' : 'light', false, themeOverrides(isDark, tg && isMiniApp() ? tg.themeParams : {}));
+  switchTheme(isDark ? 'dark' : 'light', false, themeOverrides(isDark));
   if (tg && isMiniApp()) {
     try {
       tg.setHeaderColor?.('bg_color');

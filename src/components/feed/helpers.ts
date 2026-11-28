@@ -6,11 +6,11 @@ import type {
 } from './types';
 
 /** 999, 1,2K, 12,4K, 124K, 1,5M — the counters of channel posts, as Telegram iOS shows views. */
-export function formatCount(value: number) {
+export function formatCount(value: number, point = ',') {
   const n = Math.max(0, Math.floor(Number(value) || 0));
   const short = (v: number, unit: string) => {
     const s = v < 100 ? (Math.floor(v * 10) / 10).toString() : Math.floor(v).toString();
-    return s.replace('.', ',') + unit;
+    return s.replace('.', point) + unit;
   };
   if (n < 1000) return String(n);
   if (n < 1_000_000) return short(n / 1000, 'K');

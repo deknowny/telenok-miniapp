@@ -534,19 +534,6 @@ const Feed = ({
           'Написать пост',
           writePost,
         );
-    } else if (tab.isDone && scope !== 'mine') {
-      footer = <div className="feed-service">Вы посмотрели всё новое</div>;
-    } else if (tab.isDone && variant !== 'column') {
-      // The Mini App's header has no menu (as the iOS feed): connecting a channel is here, under the reader's posts
-      footer = (
-        <button
-          type="button"
-          className="feed-service feed-service-link"
-          onClick={() => openScreen({ kind: 'connect' }, 'Подключить канал')}
-        >
-          Подключить канал
-        </button>
-      );
     } else if (tab.isLoading && !tab.posts.length) {
       footer = renderSkeleton();
     } else if (tab.isLoading) {

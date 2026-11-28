@@ -19,8 +19,11 @@
 }
 
 html.theme-dark .TelenokFeed {
+  // iOS 100031's night surfaces (measured): the screen black, the card #1a1a1a, the comments hairline the screen's
+  --feed-background: #000000;
+  --message-incoming-background: #1a1a1a;
   --feed-capsule: #2c2c31;
-  --feed-capsule-pill: #46464a;
+  --feed-capsule-pill: #4a4a4e; // iOS 100031, measured
   --feed-capsule-edge: rgba(255, 255, 255, 0.04);
   --feed-compose: #3e88f7;
   --feed-hairline: var(--color-background-secondary);
@@ -55,9 +58,12 @@ html.theme-dark {
   --feed-header-height: 3.5rem;
   // The capsule's glass over the grouped background and the compose button, as on iOS
   --feed-capsule: #ebebf0;
-  --feed-capsule-pill: #dbdbe0;
+  --feed-capsule-pill: #d9d9de; // iOS 100031, measured
   --feed-capsule-edge: rgba(0, 0, 0, 0.035);
   --feed-compose: #0088ff;
+  // iOS 100031's day surfaces: the grouped grey behind white cards
+  --feed-background: #efeff4;
+  --message-incoming-background: #ffffff;
   // The card's hairline over the comments bar (the bubble's polls separator)
   --feed-hairline: var(--color-borders);
 
@@ -223,7 +229,7 @@ html.theme-dark {
   }
 
   &.feed-miniapp:has(.feed-switch) .feed-list {
-    padding-top: 3.5625rem;
+    padding-top: 3.625rem;
   }
 
   &.feed-miniapp:has(.feed-switch) .feed-pull {
@@ -547,9 +553,24 @@ html.theme-dark {
     background: var(--color-text-secondary);
   }
 
+  // No line box under the picture: the text starts 7 pt under it, as in iOS
   .feed-media {
     overflow: hidden;
     margin: 0;
+    line-height: 0;
+
+    .feed-album-more,
+    .feed-video-poster {
+      line-height: normal;
+    }
+
+    // Web A pulls a bubble's media 5 pt up and pushes the text 6 pt down (!important); the feed's card has
+    // its own spacing, as iOS lays it out
+    .media-inner,
+    .Album {
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+    }
   }
 
   .feed-picture {
@@ -561,6 +582,7 @@ html.theme-dark {
     display: block;
 
     width: 100%;
+    margin: 0;
     border-radius: 0;
 
     background-color: var(--color-background-secondary);
@@ -677,8 +699,9 @@ html.theme-dark {
     }
   }
 
+  // The text's first line 20 pt under the picture, as iOS (with Web A's 6 pt under a bubble's media)
   .feed-media + .feed-text {
-    padding-top: 0.3125rem;
+    padding-top: 0;
   }
 
   .feed-read-more {
@@ -748,8 +771,9 @@ html.theme-dark {
   }
 
   // The chat's status line under the text: the reaction buttons, the views and the time, 6 above the card's end
+  // As iOS: the status line (reactions, views, time) 5 pt further from the text than Web A's bubble puts it
   .feed-footer {
-    padding: 0.25rem 0.6875rem 0.4375rem;
+    padding: 0.5625rem 0.6875rem 0.4375rem;
   }
 
   .feed-media + .feed-footer {
@@ -770,16 +794,18 @@ html.theme-dark {
   .feed-post .message-content .CommentButton {
     position: relative;
 
+    // iOS 100031's comments footer: 42 high, the 30-point faces 13 from the card's edge and 20 apart,
+    // the 17-point label 94 from the edge
     width: 100%;
-    height: 2.5rem;
+    height: 2.5625rem;
     margin: 0;
-    padding: 0 2.5rem 0 0.75rem;
+    padding: 0 2.5rem 0 0.8125rem;
     border-top: 0;
     border-radius: 0;
 
     font-size: 1.0625rem;
     font-weight: normal;
-    line-height: 2.5rem;
+    line-height: 2.5625rem;
     color: var(--color-links);
 
     background: transparent;
@@ -818,29 +844,29 @@ html.theme-dark {
     }
 
     .recent-repliers {
-      margin: 0 0.5625rem 0 0;
+      margin: 0 0.6875rem 0 0;
 
       .Avatar {
         margin-top: -1px;
         border: 0.125rem solid var(--message-incoming-background, var(--color-background));
 
         &:not(:first-child) {
-          margin-inline-start: -0.75rem;
+          margin-inline-start: -0.625rem;
         }
       }
     }
 
-    // The chat's comments arrow: a bold 7×12 chevron 17 from the card's right edge
+    // The chat's comments arrow: a bold 7×12 chevron 19 from the card's right edge (iOS 100031)
     .CommentButton_right {
       position: absolute;
       top: 0;
-      right: 1.0625rem;
+      right: 1.1875rem;
 
       display: flex;
       align-items: center;
 
       width: 0.5rem;
-      height: 2.5rem;
+      height: 2.5625rem;
 
       &::before {
         content: "";

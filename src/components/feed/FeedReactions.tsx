@@ -15,8 +15,6 @@ import './FeedReactions.scss';
 
 type OwnProps = {
   pills: ReactionPill[];
-  /** An outline heart when nobody reacted yet: one tap likes. */
-  withEmptyLike?: boolean;
   onLike?: NoneToVoidFunction;
   /** Telegram's own reactions (signed in): every capsule toggles its reaction. */
   onReact?: (pill: ReactionPill) => void;
@@ -24,7 +22,7 @@ type OwnProps = {
 };
 
 const FeedReactions = ({
-  pills, withEmptyLike, onLike, onReact, children,
+  pills, onLike, onReact, children,
 }: OwnProps) => {
   return (
     <div className="Reactions feed-reactions">
@@ -35,19 +33,6 @@ const FeedReactions = ({
           onClick={onReact ? () => onReact(p) : (p.isLike ? onLike : undefined)}
         />
       ))}
-      {withEmptyLike && !pills.length && (
-        <button
-          type="button"
-          className="feed-reaction feed-reaction-empty"
-          aria-label="Нравится"
-          onClick={(e) => {
-            e.stopPropagation();
-            onLike?.();
-          }}
-        >
-          <i className="icon icon-heart-outline" />
-        </button>
-      )}
       {children}
     </div>
   );
@@ -90,10 +75,11 @@ function ReactionCapsule({ pill, onClick }: { pill: ReactionPill; onClick?: None
 /** The count; on a change the digits that differ roll up (more) or down (fewer), as in iOS. */
 function RollingCount({ value }: { value: number }) {
   const stateRef = useRef<{ value: number; from: string; id: number; dir?: 'up' | 'down' }>({ value, from: '', id: 0 });
-  const text = formatCount(value);
+  // Telegram's reaction counters: «1.2K», with a point (views keep «84,1K»)
+  const text = formatCount(value, '.');
   const state = stateRef.current;
   if (state.value !== value) {
-    state.from = formatCount(state.value);
+    state.from = formatCount(state.value, '.');
     state.id += 1;
     state.dir = value > state.value ? 'up' : 'down';
     state.value = value;
