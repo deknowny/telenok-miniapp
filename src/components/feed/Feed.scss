@@ -717,6 +717,46 @@ html.theme-dark {
     }
   }
 
+  // No reactions: the views and the time end the text's last line, floated as Web A's text meta, in the
+  // status line's 13-point secondary type (FeedReactions.scss), the card 7 under them
+  .feed-text-meta {
+    padding-bottom: 0.4375rem;
+
+    > .MessageMeta {
+      position: relative;
+      top: 0.375rem;
+      bottom: auto;
+
+      float: right;
+      gap: 0.125rem;
+      align-items: flex-end;
+
+      height: 1rem;
+      margin-right: 0;
+      margin-left: 0.5rem;
+      padding: 0;
+
+      font-size: 0.8125rem;
+      line-height: 1rem;
+      color: var(--color-text-meta);
+
+      background: none;
+
+      .message-views,
+      .message-time {
+        font-size: 0.8125rem;
+      }
+
+      .message-views {
+        margin-right: 0.125rem;
+      }
+
+      .icon-eye {
+        margin: 0 -0.0625rem 0.0625rem 0;
+      }
+    }
+  }
+
   // The text's first line 20 pt under the picture, as iOS (with Web A's 6 pt under a bubble's media)
   .feed-media + .feed-text {
     padding-top: 0;
@@ -989,6 +1029,26 @@ html.theme-dark {
 
   .feed-page-card {
     text-align: left;
+  }
+
+  // An empty tab as iOS draws it (TelenokFeedScreen emptyNode): no card, semibold 17 over regular 15 secondary,
+  // at most 320 wide, at 42% of the free height
+  .feed-state.feed-state-plain {
+    max-width: 22rem;
+    margin: calc((100vh - 12rem) * 0.42) auto 0;
+    padding: 0 1rem;
+    background: none;
+
+    .feed-state-title {
+      margin-bottom: 0.375rem;
+      font-size: 1.0625rem;
+      line-height: 1.375rem;
+    }
+
+    .feed-state-text {
+      font-size: 0.9375rem;
+      line-height: 1.25rem;
+    }
   }
 
   .feed-state-title {

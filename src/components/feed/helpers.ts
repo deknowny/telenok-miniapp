@@ -32,6 +32,13 @@ export function formatStamp(iso: string, now = new Date()) {
   return d.getFullYear() === now.getFullYear() ? date : `${date} ${d.getFullYear()}`;
 }
 
+/** A post's time as Telegram's message meta (iOS 100032): «23:02» whatever the day, the date is not written. */
+export function formatTime(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** «1 комментарий», «3 комментария», «5 комментариев». */
 export function plural(n: number, one: string, few: string, many: string) {
   const m10 = n % 10;
@@ -77,13 +84,15 @@ export function peerHue(color: PeerColor | null | undefined, id: number | string
 
 /**
  * A person's or the editorial post's author as iOS draws it (TelenokFeedPersonAdapter): a channel of their name on
- * Telegram's colour of their id (`tg_id % 7`), their own colour not used. A channel's author stays as it is.
+ * Telegram's colour of their id (`tg_id % 7`), their own colour not used; without a Telegram id (the editorial
+ * author) the server's hue. A channel's author stays as it is.
  */
 export function cardAuthor<T extends { account?: string; tg_id?: number; hue: number; peer_color?: PeerColor | null }>(
   author: T,
 ): T {
   if (!author.account || author.account === 'channel') return author;
-  return { ...author, peer_color: undefined, hue: author.tg_id !== undefined ? telegramHue(author.tg_id) : author.hue };
+  const hue = typeof author.tg_id === 'number' ? telegramHue(author.tg_id) : author.hue;
+  return { ...author, peer_color: undefined, hue };
 }
 
 /** Telegram's «изменено» before the time: the post was edited (not a hidden edit). */

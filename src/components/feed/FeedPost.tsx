@@ -11,7 +11,7 @@ import type { FeedImage, FeedPost as FeedPostType, PostButton } from './types';
 import buildClassName from '../../util/buildClassName';
 import {
   authorLine, cardAuthor, collapsePoint, collectibleAccent, commentsLabel, cutEntities, formatCount, formatDuration,
-  formatStamp, forwardLine, isEdited, isPersonPost, peerColorKey, peerHue, placeholderGradient, plural, postTopic,
+  formatTime, forwardLine, isEdited, isPersonPost, peerColorKey, peerHue, placeholderGradient, plural, postTopic,
   reactionPills, withoutTrailingTags,
 } from './helpers';
 import renderEntities from './renderEntities';
@@ -427,17 +427,21 @@ const FeedPost = ({
         {/* As Telegram's message meta: «изменено 17:24», the time the publication's */}
         <span className="message-time">
           {isEdited(post, nativeInfo) && 'изменено '}
-          {formatStamp(post.published_at)}
+          {formatTime(post.published_at)}
         </span>
       </span>
     );
   }
 
+  // The reaction capsules as Telegram shows them: none yet (or none allowed), no chip
+  const pills = nativeInfo
+    ? nativeInfo.reactions.map((r) => ({ ...r, isLike: false }))
+    : isLive ? reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked }) : [];
+
   function renderReactions() {
     if (nativeInfo) {
-      const pills = nativeInfo.reactions.map((r) => ({ ...r, isLike: false }));
       return (
-        // As in Telegram: no reactions yet (or none allowed), no chip; the double tap and the menu still react
+        // The double tap and the menu still react
         <FeedReactions
           pills={pills}
           onLike={() => like()}
@@ -447,7 +451,6 @@ const FeedPost = ({
         </FeedReactions>
       );
     }
-    const pills = isLive ? reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked }) : [];
     return (
       <FeedReactions pills={pills} onLike={() => onLike(post)}>
         {renderMeta()}
@@ -488,6 +491,8 @@ const FeedPost = ({
   const inline = renderInlineMedia();
   const textNodes = renderText();
   const hasText = Boolean(textNodes) || Boolean(inline);
+  // No reactions: the views and the time end the text's last line, as Telegram's message meta (iOS 100032)
+  const metaInText = hasText && !pills.length;
   const commentButton = renderCommentButton();
 
   return (
@@ -525,12 +530,16 @@ const FeedPost = ({
             )}
             {visual && <div className="feed-media">{visual}</div>}
             {hasText && (
-              <div className="text-content clearfix feed-text" dir="auto">
+              <div
+                className={buildClassName('text-content clearfix feed-text', metaInText && 'feed-text-meta')}
+                dir="auto"
+              >
                 {textNodes}
                 {inline}
+                {metaInText && renderMeta()}
               </div>
             )}
-            <div className="feed-footer">{renderReactions()}</div>
+            {!metaInText && <div className="feed-footer">{renderReactions()}</div>}
           </div>
           {commentButton}
           {Boolean(burstKey) && <span key={burstKey} className="feed-burst" aria-hidden>❤️</span>}

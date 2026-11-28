@@ -486,18 +486,13 @@ const Feed = ({
     );
   }
 
-  function renderSubscriptionsEmpty(empty?: FeedEmpty) {
-    // Signed in: «Подписки» are the reader's own channels, as in iOS
-    if (native?.subscriptions) {
-      return renderState('Здесь будут ваши каналы', 'Новые посты каналов, на которые вы подписаны.');
-    }
-    if (empty?.kind === 'guest') return renderState('Подписки', empty.text);
-    if (empty?.kind === 'no_posts') return renderState('Пока тихо', empty.text);
-    return renderState(
-      'Здесь будут ваши подписки',
-      'Нажмите «+» у автора во вкладке «Новое».',
-      'Открыть «Новое»',
-      () => switchTab(0),
+  function renderSubscriptionsEmpty() {
+    // As iOS (Telenok.Feed.FollowingEmpty*): the title and the text on the page itself, no card, no button
+    return (
+      <div className="feed-state feed-state-plain">
+        <h3 className="feed-state-title">Здесь будут ваши каналы</h3>
+        <p className="feed-state-text">Новые посты каналов, на которые вы подписаны, — от свежих к старым.</p>
+      </div>
     );
   }
 
@@ -565,7 +560,7 @@ const Feed = ({
       );
     } else if (tab.isDone && !tab.posts.length) {
       footer = scope === 'subscriptions'
-        ? renderSubscriptionsEmpty(tab.empty)
+        ? renderSubscriptionsEmpty()
         : scope === 'mine' ? renderMineEmpty(tab.empty) : renderState(
           'Лента пока пуста',
           'Напишите первый пост — его увидят читатели Телёнка.',
