@@ -37,8 +37,6 @@ type OwnProps = {
   onMenu: (post: FeedPostType) => void;
   onExpand: (post: FeedPostType) => void;
   onVisibility?: (post: FeedPostType, position: number, fraction: number) => void;
-  /** «Подписаться» in the header while the reader does not follow the author. */
-  onFollow?: (post: FeedPostType) => void;
   /** Signed in to Telegram (the web client): the post's own reactions, views and «edited». */
   native?: NativeSource;
 };
@@ -109,7 +107,7 @@ function Picture({
 
 const FeedPost = ({
   post, position, isFull, noComments,
-  onLike, onOpenComments, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, onFollow, native,
+  onLike, onOpenComments, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, native,
 }: OwnProps) => {
   const ref = useRef<HTMLDivElement>();
   const [isExpanded, setIsExpanded] = useState(Boolean(isFull));
@@ -128,6 +126,7 @@ const FeedPost = ({
 
   // A channel's post read with the reader's own Telegram session, as the iOS feed does
   const [nativeInfo, setNativeInfo] = useState<NativeInfo | undefined>();
+  const [isJoinRequested, setIsJoinRequested] = useState(false);
   useEffect(() => {
     if (!native || !isLive || isPersonPost(post)) return undefined;
     let isCurrent = true;
@@ -232,15 +231,17 @@ const FeedPost = ({
       >
         <div className="feed-post-avatar">
           <FeedAvatar author={post.author} size={36} />
-          {onFollow && !post.own && !post.following && (
-            // The iOS card's header A: «Подписаться» is a «+» on the avatar's corner, never in the name's room
+          {native && nativeInfo?.canJoin && !isJoinRequested && (
+            // As iOS 100031 (header A): a «+» on the avatar's corner, only for a channel the reader is not in;
+            // a tap joins it in Telegram. Never for people's posts or one's own.
             <button
               type="button"
               className="feed-follow"
               aria-label={`Подписаться на ${post.author.name}`}
               onClick={(e) => {
                 e.stopPropagation();
-                onFollow(post);
+                setIsJoinRequested(true);
+                void native.join(post);
               }}
             />
           )}

@@ -14,6 +14,8 @@ export interface NativeInfo {
   reactions: NativeReaction[];
   views?: number;
   isEdited?: boolean;
+  /** A channel the reader is not in: the card offers to join it, as iOS does. */
+  canJoin?: boolean;
 }
 
 export interface NativeSource {
@@ -21,6 +23,8 @@ export interface NativeSource {
   load(post: FeedPost): Promise<NativeInfo | undefined>;
   /** Sets or takes back one of the reader's reactions; resolves with the post's data after it. */
   react(post: FeedPost, emoji: string, isChosen: boolean): Promise<NativeInfo | undefined>;
+  /** Joins the post's channel in Telegram. */
+  join(post: FeedPost): Promise<void>;
   /** «Подписки» from the reader's own Telegram channels, as iOS builds it. */
   subscriptions?: (cursor: string | undefined, limit: number) => Promise<FeedPage>;
 }

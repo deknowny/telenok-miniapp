@@ -18,7 +18,7 @@ import { LoadMoreDirection } from '../../types';
 import { IS_TOUCH_ENV } from '../../util/browser/windowEnvironment';
 import buildClassName from '../../util/buildClassName';
 import {
-  deletePost, endImpressions, FeedUnavailableError, fetchFeed, fetchMyPosts, flushEvents, isSignedIn, reportPost,
+  deletePost, endImpressions, FeedUnavailableError, fetchFeed, fetchMyPosts, isSignedIn, reportPost,
   signal, trackVisibility,
 } from './api';
 import {
@@ -290,29 +290,6 @@ const Feed = ({
     replacePost({ ...post, liked, stats: { ...post.stats, likes: Math.max(0, post.stats.likes + (liked ? 1 : -1)) } });
   }, [replacePost, showToast]);
 
-  /** Follow or stop following the author in Телёнок: their posts are the «Подписки» tab. */
-  const handleFollow = useCallback((post: FeedPostType) => {
-    if (!isSignedIn()) {
-      showToast('Откройте ленту в Telegram');
-      return;
-    }
-    const following = !post.following;
-    signal(following ? 'subscribe' : 'unsubscribe', post);
-    void flushEvents(); // the «Подписки» tab reads the list from the server
-    haptic(following ? 'light' : 'select');
-    const authorId = post.author.id;
-    const subscriptions = SCOPES.indexOf('subscriptions');
-    tabsRef.current = tabsRef.current.map((t, i) => (i === subscriptions && i !== activeTab ? EMPTY_TAB : {
-      ...t,
-      posts: t.posts.map((p) => (p.author.id === authorId ? { ...p, following } : p)),
-    }));
-    setTabs(tabsRef.current);
-    if (screen.kind === 'thread' && screen.post.author.id === authorId) {
-      setScreen({ kind: 'thread', post: { ...screen.post, following } });
-    }
-    showToast(following ? 'Вы подписаны' : 'Вы отписались');
-  }, [activeTab, screen, showToast]);
-
   const handleOpenChannel = useCallback((post: FeedPostType) => {
     const link = postLink(post) || personUrl(post);
     if (!link) {
@@ -457,7 +434,6 @@ const Feed = ({
         onExpand={handleExpand}
         onVisibility={handleVisibility}
         native={native}
-        onFollow={isSignedIn() && !isMine ? handleFollow : undefined}
       />
     );
   };
