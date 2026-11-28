@@ -40,6 +40,14 @@ html.theme-dark .TelenokFeed.feed-miniapp {
   --color-peer-6: #c7508b;
 }
 
+// The presets 7+ (two- and three-colour names) in the Mini App, which has no server config: their base colour
+// (`id % 7`), as their first stripe. The web client takes them all from the server (util/theme.ts).
+.TelenokFeed.feed-miniapp {
+  @for $i from 7 through 25 {
+    --color-peer-#{$i}: var(--color-peer-#{$i % 7});
+  }
+}
+
 html.theme-dark {
   --color-peer-0: #ff8e86;
   --color-peer-1: #ffa357;
@@ -493,8 +501,15 @@ html.theme-dark {
   }
 
   .feed-post-who {
+    // iOS 100031 sets the lines from floor(avatar middle − lines / 2) and its text nodes draw the glyphs higher
+    // in their line than CSS does: 1 up for the block, the quiet line ⅔ more (measured on its screen)
+    position: relative;
+    top: -1px;
+
     overflow: hidden;
+
     min-width: 0;
+
     line-height: 1.125rem;
 
     .message-title {
@@ -527,6 +542,9 @@ html.theme-dark {
   }
 
   .feed-handle {
+    position: relative;
+    top: -0.0625rem; // ⅔ pt
+
     overflow: hidden;
 
     font-size: 0.8125rem;

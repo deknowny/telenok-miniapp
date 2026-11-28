@@ -2,7 +2,7 @@
 // first Mini App of the feed (telenok/server/webapp/render.js), so both draw the same post the same way.
 
 import type {
-  CommentAuthor, FeedAuthor, FeedEntity, FeedPost, ScoredComment,
+  CommentAuthor, FeedAuthor, FeedEntity, FeedPost, PeerColor, ScoredComment,
 } from './types';
 
 /** 999, 1,2K, 12,4K, 124K, 1,5M — the counters of channel posts, as Telegram iOS shows views. */
@@ -62,6 +62,59 @@ const NAME = {
 
 export function colorIndex(hue: number) {
   return Math.abs(Math.floor((Number(hue) || 0) * AVATAR.length)) % AVATAR.length;
+}
+
+/** Telegram's avatar colour of an id when the peer has no colour of its own (`id % 7`), on the `hue` scale. */
+export function telegramHue(id: number | string) {
+  const n = Math.abs(Number(String(id).replace(/^-100/, '').replace(/^-/, ''))) || 0;
+  return ((n % 7) + 0.5) / 7;
+}
+
+/** The hue of a peer colour preset (Telegram's AvatarNode: `id % 7`), or of the peer's id without one. */
+export function peerHue(color: PeerColor | null | undefined, id: number | string) {
+  return color?.id !== undefined ? ((color.id % 7) + 0.5) / 7 : telegramHue(id);
+}
+
+/**
+ * A person's or the editorial post's author as iOS draws it (TelenokFeedPersonAdapter): a channel of their name on
+ * Telegram's colour of their id (`tg_id % 7`), their own colour not used. A channel's author stays as it is.
+ */
+export function cardAuthor<T extends { account?: string; tg_id?: number; hue: number; peer_color?: PeerColor | null }>(
+  author: T,
+): T {
+  if (!author.account || author.account === 'channel') return author;
+  return { ...author, peer_color: undefined, hue: author.tg_id !== undefined ? telegramHue(author.tg_id) : author.hue };
+}
+
+/** Telegram's «изменено» before the time: the post was edited (not a hidden edit). */
+export function isEdited(post: FeedPost, native?: { isEdited?: boolean }) {
+  return native?.isEdited ?? Boolean(post.edited_at);
+}
+
+/**
+ * The `peer-color-N` class of a name, as Web A's getPeerColorKey: the peer's preset when known (the web client has
+ * every preset from the server config; the Mini App draws 7+ in their base colour), otherwise the avatar's colour.
+ */
+export function peerColorKey(author: { hue: number; peer_color?: PeerColor | null }) {
+  const id = author.peer_color?.id;
+  return id !== undefined && id >= 0 && id <= 25 ? id : colorIndex(author.hue);
+}
+
+function rgb(n: number) {
+  return `#${(n & 0xffffff).toString(16).padStart(6, '0')}`;
+}
+
+/** A collectible colour's accent for the name (the dark one in the night theme); undefined for a preset. */
+export function collectibleAccent(color: PeerColor | null | undefined, isDark: boolean) {
+  if (!color || color.id !== undefined) return undefined;
+  const value = isDark ? (color.dark_accent ?? color.accent) : color.accent;
+  return value === undefined ? undefined : rgb(value);
+}
+
+/** «Переслано из Jet Feed», as Telegram's forward header. */
+export function forwardLine(post: FeedPost) {
+  const name = post.forward?.name?.trim();
+  return name ? `Переслано из ${name}` : undefined;
 }
 
 export function avatarColors(hue: number) {
@@ -208,7 +261,7 @@ export function commenterName(comment: ScoredComment, post: FeedPost) {
 /** Who wrote a comment, for drawing: their profile, the channel for its own replies, or nobody. */
 export function commentFace(comment: ScoredComment, post: FeedPost): CommentAuthor | FeedAuthor | undefined {
   if (comment.author) return comment.author;
-  if (comment.from_channel) return post.author;
+  if (comment.from_channel) return cardAuthor(post.author);
   return undefined;
 }
 

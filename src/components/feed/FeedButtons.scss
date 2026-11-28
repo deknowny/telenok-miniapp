@@ -1,0 +1,135 @@
+// A post's inline buttons as Telegram iOS 100031 draws them under the card (ChatMessageActionButtonsNode, measured on
+// its screen): 1 under the card, rows 42 high and 2 apart, the card's width; corners 8 (auxiliaryRadius), the last
+// row's bottom ones 16 (the card's mainRadius); the title 16-point medium, white, its glyphs where iOS draws them.
+// The fill is Telegram's blurred wallpaper: on the night screen a violet-to-blue tint that darkens downwards.
+
+.TelenokFeed .feed-buttons {
+  --feed-button-fill: linear-gradient(to right, #322c3b, #28303b);
+  --feed-button-shade:
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0,
+      rgba(0, 0, 0, 0.14) 44px,
+      rgba(0, 0, 0, 0.44) 86px
+    );
+  --feed-button-text: #ffffff;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 1px;
+}
+
+html:not(.theme-dark) .TelenokFeed .feed-buttons {
+  // The day: Telegram's service fill over the light wallpaper, white titles
+  --feed-button-fill: linear-gradient(to right, rgba(116, 128, 150, 0.42), rgba(116, 128, 150, 0.42));
+  --feed-button-shade: linear-gradient(transparent, transparent);
+}
+
+.TelenokFeed .feed-buttons-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+}
+
+.TelenokFeed .feed-button {
+  cursor: pointer;
+
+  position: relative;
+
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  height: 42px;
+  margin: 0;
+  padding: 0 1rem 3px;
+  border: none;
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 20px;
+  color: var(--feed-button-text);
+
+  background: var(--feed-button-shade), var(--feed-button-fill);
+  background-repeat: no-repeat;
+  background-position: 0 calc(var(--feed-button-row, 0) * -44px), 0 0;
+  background-size: 100% 86px, 100% 100%;
+
+  transition: opacity 150ms;
+
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.TelenokFeed .feed-buttons-row:last-child .feed-button {
+  &:first-child {
+    border-bottom-left-radius: 16px;
+  }
+
+  &:last-child {
+    border-bottom-right-radius: 16px;
+  }
+}
+
+.TelenokFeed .feed-button-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// iOS: a 12-point icon 4 from the top and the right edge
+.TelenokFeed .feed-button-corner {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+
+  width: 12px;
+  height: 12px;
+
+  opacity: 0.82;
+}
+
+.TelenokFeed .feed-button-icon {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 12px;
+}
+
+.TelenokFeed .feed-button-disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.TelenokFeed .feed-button-busy .feed-button-text {
+  opacity: 0.4;
+}
+
+.TelenokFeed .feed-button-spinner {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+
+  animation: feed-button-spin 0.8s linear infinite;
+}
+
+@keyframes feed-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

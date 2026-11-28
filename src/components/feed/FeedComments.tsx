@@ -13,7 +13,7 @@ import type { FeedPost, ScoredComment } from './types';
 import buildClassName from '../../util/buildClassName';
 import { fetchComments, signal } from './api';
 import {
-  colorIndex, commenterName, commentFace, commentsLabel, commentsLink, formatCount, formatStamp, plural,
+  commenterName, commentFace, commentsLabel, commentsLink, formatCount, formatStamp, peerColorKey, plural,
   reactionPills, threads,
 } from './helpers';
 import { openMessengerLink } from './host';
@@ -144,7 +144,7 @@ const FeedComments = ({ post, onTitle }: OwnProps) => {
             <div
               className={buildClassName(
                 'message-content text has-solid-background has-appendix',
-                face && `peer-color-${colorIndex(face.hue)}`,
+                face && `peer-color-${peerColorKey(face)}`,
               )}
             >
               <div className="content-inner">

@@ -10,15 +10,57 @@ export interface FeedEntity {
   url?: string;
 }
 
+/**
+ * Telegram's colour of a peer (Channel.color / User.color): a preset of help.getPeerColors (0…6 the seven base
+ * colours, 7+ the multi-colour ones), or a collectible's own RGB colours (no id).
+ */
+export interface PeerColor {
+  id?: number;
+  background_emoji_id?: number;
+  profile_id?: number;
+  accent?: number;
+  colors?: number[];
+  dark_accent?: number;
+  dark_colors?: number[];
+}
+
+/** «Переслано из …»: where a forwarded post came from. */
+export interface FeedForward {
+  kind: 'channel' | 'user' | 'hidden';
+  id?: number | null;
+  name: string;
+  username?: string | null;
+  message_id?: number | null;
+  signature?: string | null;
+  url?: string | null;
+}
+
+export type PostButtonKind = 'url' | 'callback' | 'web_app' | 'login_url' | 'switch_inline' | 'user_profile' | 'copy'
+  | 'game' | 'buy' | 'disabled' | 'other';
+
+/** One of the post's inline buttons (reply_markup). */
+export interface PostButton {
+  text: string;
+  kind: PostButtonKind;
+  url?: string;
+  /** callback: base64 of the data messages.getBotCallbackAnswer sends. */
+  data?: string;
+  requires_password?: boolean;
+  /** copy: the text; switch_inline: the query. */
+  value?: string;
+  user_id?: number;
+}
+
 export interface FeedAuthor {
   id: string;
-  account?: 'channel' | 'user';
+  account?: 'channel' | 'user' | 'editorial';
   tg_id?: number;
   name: string;
   handle: string;
   verified: boolean;
   initials: string;
   hue: number;
+  peer_color?: PeerColor | null;
   subscribers?: number;
   avatar_url?: string | null;
 }
@@ -66,6 +108,7 @@ export interface CommentAuthor {
   username?: string | null;
   initials: string;
   hue: number;
+  peer_color?: PeerColor | null;
   avatar_url?: string | null;
 }
 
@@ -74,6 +117,8 @@ export interface FeedPost {
   author: FeedAuthor;
   channel_message_id: number;
   published_at: string;
+  /** Edited in Telegram: «изменено» before the time, which stays the publication's. Absent when not edited. */
+  edited_at?: string | null;
   text: string;
   entities: FeedEntity[];
   all_entities?: FeedEntity[];
@@ -92,6 +137,10 @@ export interface FeedPost {
   activity?: PostActivity;
   /** A post read from the reader's own Telegram channel (the web client's «Подписки»): its chat. */
   tg_chat_id?: string;
+  /** A forwarded post: its source, shown under the name as Telegram does. */
+  forward?: FeedForward | null;
+  /** The post's inline buttons, row by row, under the card. */
+  buttons?: PostButton[][];
 }
 
 /** What readers did with a post in Телёнок's clients (the author's own reading left out). */
