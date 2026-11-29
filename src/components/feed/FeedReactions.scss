@@ -22,7 +22,8 @@
     gap: 0.125rem;
     align-items: center;
 
-    // The chat's status line: 13-point date and views, standing on the capsules' baseline, 11 from the edge
+    // The chat's status line (ChatMessageDateAndStatusNode): the date and the views in floor(17 × 11 / 17) = 11 pt,
+    // standing on the capsules' baseline, 11 from the edge
     align-items: flex-end;
     align-self: flex-end;
 
@@ -31,18 +32,19 @@
     margin-left: auto;
     padding: 0 0 0 0.25rem;
 
-    font-size: 0.8125rem;
+    font-size: 0.6875rem;
     line-height: 1rem;
     color: var(--color-text-meta);
 
     background: none;
 
     .message-views {
-      font-size: 0.8125rem;
+      font-size: 0.6875rem;
     }
 
     .message-time {
       margin-right: 0;
+      font-size: 0.6875rem;
     }
 
     .icon-eye {

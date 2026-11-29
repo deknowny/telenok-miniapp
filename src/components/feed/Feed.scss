@@ -1,3 +1,6 @@
+@use 'sass:list';
+@use 'sass:math';
+
 // The feed on Web A's tokens: its colours (--color-*), message bubble variables (--message-*),
 // radii and fonts. Only the layout of a feed card differs from a chat: the bubble spans the column,
 // the channel's avatar and name sit in its header, media go edge to edge.
@@ -221,8 +224,10 @@ html.theme-dark {
     }
   }
 
-  // The Mini App's feed scrolls under the capsule, as the iOS list under its bar: the page's colour behind the
-  // capsule, fading out over 14 points below it
+  // The Mini App's feed scrolls under the capsule, as the iOS list under its header (TelenokFeedScreen,
+  // `fadesEdges`): no band behind the header — the list itself fades to the page's colour toward the top. The zone
+  // is 1.5 × the header's bottom (the safe area, then the 52-point row), the opacity 1 − s² (s = 1 at the screen's
+  // edge, 0 at the zone's end) in 12 steps: nearly opaque long, clear fast at the edge. It does not move on scroll.
   &.feed-miniapp .feed-header:has(.feed-switch) {
     position: absolute;
     z-index: 3;
@@ -231,14 +236,27 @@ html.theme-dark {
     left: 0;
 
     padding-top: calc(0.3125rem + var(--feed-safe-top));
-    padding-bottom: 1.0625rem;
 
-    background:
- linear-gradient(
-      var(--color-background-secondary) calc(100% - 1.25rem),
-      color-mix(in srgb, var(--color-background-secondary) 85%, transparent) calc(100% - 0.875rem),
-      transparent
-    );
+    background: transparent;
+  }
+
+  // The row keeps the 44-point height it had beside the round button
+  &.feed-miniapp .feed-switch {
+    align-items: center;
+    height: 2.75rem;
+  }
+
+  &.feed-miniapp:has(.feed-switch) .feed-scroll {
+    $zone: calc((3.25rem + var(--feed-safe-top)) * 1.5);
+    $stops: ();
+
+    @for $i from 0 through 12 {
+      $s: 1 - math.div($i, 12);
+      $stops: list.append($stops, rgba(0, 0, 0, 1 - $s * $s) calc(#{$zone} * #{math.div($i, 12)}), comma);
+    }
+
+    -webkit-mask-image: linear-gradient(to bottom, $stops);
+    mask-image: linear-gradient(to bottom, $stops);
   }
 
   &.feed-miniapp:has(.feed-switch) .feed-list {
@@ -714,12 +732,17 @@ html.theme-dark {
     background: #000;
   }
 
-  // The chat's 17-point text, 11 in from the card's sides; 7 under a picture
+  // The chat's 17-point text, 11 in from the card's sides; 7 under a picture. A line is the font's own line
+  // (20.29 for SF 17) and 0.12 of it more, as iOS's TextNode spaces lines: 22.72. TextNode puts that 0.12 under
+  // each line, CSS half above it: the ink goes up by the half (1.2), the box stays
   .feed-text {
+    position: relative;
+    top: -0.07em;
+
     padding: 0 0.6875rem;
 
     font-size: 1.0625rem;
-    line-height: 1.375rem;
+    line-height: 1.3365;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 
@@ -729,7 +752,7 @@ html.theme-dark {
   }
 
   // No reactions: the views and the time end the text's last line, floated as Web A's text meta, in the
-  // status line's 13-point secondary type (FeedReactions.scss), the card 7 under them
+  // status line's 11-point secondary type (FeedReactions.scss), the card 7 under them
   .feed-text-meta {
     padding-bottom: 0.4375rem;
 
@@ -747,7 +770,7 @@ html.theme-dark {
       margin-left: 0.5rem;
       padding: 0;
 
-      font-size: 0.8125rem;
+      font-size: 0.6875rem;
       line-height: 1rem;
       color: var(--color-text-meta);
 
@@ -755,7 +778,7 @@ html.theme-dark {
 
       .message-views,
       .message-time {
-        font-size: 0.8125rem;
+        font-size: 0.6875rem;
       }
 
       .message-views {
@@ -841,8 +864,9 @@ html.theme-dark {
 
   // The chat's status line under the text: the reaction buttons, the views and the time, 6 above the card's end
   // As iOS: the status line (reactions, views, time) 5 pt further from the text than Web A's bubble puts it
+  // The status line 3 under the text (ChatMessageDateAndStatusNode's verticalReactionsInset)
   .feed-footer {
-    padding: 0.5625rem 0.6875rem 0.4375rem;
+    padding: 0.1875rem 0.6875rem 0.4375rem;
   }
 
   .feed-media + .feed-footer {
@@ -853,9 +877,10 @@ html.theme-dark {
     font-weight: var(--font-weight-semibold, 600);
   }
 
+  // The status line's eye (Chat/Message/ImpressionCount): 12.7 × 8.7, 3 before the number
   .MessageMeta .icon-eye {
     margin: 0 0.1875rem 0 0;
-    font-size: 1rem;
+    font-size: 0.875rem;
   }
 
   // Telegram's comments footer of a channel post: a hairline, 40 high, the last commenters' 30-point faces 20 apart
@@ -964,34 +989,6 @@ html.theme-dark {
     font-size: 5rem;
 
     animation: feed-burst 0.8s ease-out forwards;
-  }
-
-  .feed-status {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-
-    margin: 0 0.75rem 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.75rem;
-
-    font-size: 0.875rem;
-
-    background: var(--color-background-secondary);
-
-    &.feed-status-hidden {
-      color: var(--color-error);
-    }
-  }
-
-  .feed-status-dot {
-    width: 0.75rem;
-    height: 0.75rem;
-    border: 2px solid var(--color-primary);
-    border-top-color: transparent;
-    border-radius: 50%;
-
-    animation: feed-spin 0.8s linear infinite;
   }
 
   .feed-hidden-post {
@@ -1519,10 +1516,25 @@ html.theme-dark {
 
   // MARK: the write button, the viewer, the toast
 
-  .feed-fab {
+  // The Mini App's «Написать»: the iOS header button (a 44-point circle of the accent, the plate's 1/3-point rim, no
+  // shadow: GlassBackgroundView's solid plate) where the iOS tab bar floats (TabBarControllerNode): max(the bottom
+  // safe area, 8) from the bottom, 12 from the side over a home indicator's inset (more than 28), else 20.
+  &.feed-miniapp .feed-fab {
+    --feed-safe-device: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+    --feed-safe-bottom: calc(var(--feed-safe-device) + var(--tg-content-safe-area-inset-bottom, 0px));
+
     position: absolute;
-    right: 1rem;
-    bottom: calc(1rem + env(safe-area-inset-bottom));
+    z-index: 4;
+    right: clamp(0.75rem, calc(1.25rem - (var(--feed-safe-bottom) - 1.75rem) * 1000), 1.25rem);
+    bottom: max(var(--feed-safe-bottom), 0.5rem);
+
+    /* stylelint-disable-next-line plugin/whole-pixel -- one device pixel, as 1 / UIScreenScale */
+    box-shadow: inset 0 0 0 0.333px rgba(0, 0, 0, 0.06);
+  }
+
+  html.theme-dark &.feed-miniapp .feed-fab {
+    /* stylelint-disable-next-line plugin/whole-pixel -- one device pixel, as 1 / UIScreenScale */
+    box-shadow: inset 0 0 0 0.333px rgba(255, 255, 255, 0.07);
   }
 
   .feed-viewer {
@@ -1678,12 +1690,6 @@ html.theme-dark {
 
   100% {
     box-shadow: none;
-  }
-}
-
-@keyframes feed-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

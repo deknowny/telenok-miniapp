@@ -48,12 +48,6 @@ type OwnProps = {
 const LONG_PRESS_MS = 480;
 const DOUBLE_TAP_MS = 320;
 
-const STATUS_TEXT: Record<string, string> = {
-  pending: 'Проверяем пост',
-  review: 'Пост на проверке',
-  hidden: 'Пост не прошёл проверку',
-};
-
 let visibilityObserver: IntersectionObserver | undefined;
 const visibilityHandlers = new WeakMap<Element, (fraction: number) => void>();
 
@@ -126,14 +120,13 @@ const FeedPost = ({
     return observeVisibility(ref.current, (fraction) => onVisibility(post, position, fraction));
   }, [onVisibility, post, position]);
 
-  const isLive = !post.status || post.status === 'visible';
   const [busyButton, setBusyButton] = useState<PostButton | undefined>();
 
   // A channel's post read with the reader's own Telegram session, as the iOS feed does
   const [nativeInfo, setNativeInfo] = useState<NativeInfo | undefined>();
   const [isJoinRequested, setIsJoinRequested] = useState(false);
   useEffect(() => {
-    if (!native || !isLive || isPersonPost(post)) return undefined;
+    if (!native || isPersonPost(post)) return undefined;
     let isCurrent = true;
     void native.load(post).then((info) => {
       if (isCurrent) setNativeInfo(info);
@@ -141,7 +134,7 @@ const FeedPost = ({
     return () => {
       isCurrent = false;
     };
-  }, [native, post, isLive]);
+  }, [native, post]);
 
   const react = (emoji: string, isChosen: boolean) => {
     if (!native || !nativeInfo) return;
@@ -418,7 +411,7 @@ const FeedPost = ({
   function renderMeta() {
     return (
       <span className="MessageMeta" dir="ltr">
-        {isLive && Boolean(nativeInfo?.views ?? post.stats.views) && (
+        {Boolean(nativeInfo?.views ?? post.stats.views) && (
           <>
             <i className="icon icon-eye" />
             <span className="message-views">{formatCount(nativeInfo?.views ?? post.stats.views)}</span>
@@ -436,7 +429,7 @@ const FeedPost = ({
   // The reaction capsules as Telegram shows them: none yet (or none allowed), no chip
   const pills = nativeInfo
     ? nativeInfo.reactions.map((r) => ({ ...r, isLike: false }))
-    : isLive ? reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked }) : [];
+    : reactionPills(post.reaction_counts, { likes: post.stats.likes, liked: post.liked });
 
   function renderReactions() {
     if (nativeInfo) {
@@ -502,7 +495,6 @@ const FeedPost = ({
       className={buildClassName(
         'Message message-list-item first-in-group last-in-group allow-selection feed-post',
         Boolean(post.stats.views) && 'has-views',
-        post.own && post.status && `feed-status-${post.status}`,
       )}
       data-post-id={post.id}
       onPointerDown={handlePointerDown}
@@ -523,12 +515,6 @@ const FeedPost = ({
         >
           <div className="content-inner">
             {renderHeader()}
-            {post.own && post.status && STATUS_TEXT[post.status] && (
-              <div className={`feed-status feed-status-${post.status}`} role="status">
-                {post.status === 'pending' && <span className="feed-status-dot" aria-hidden />}
-                {post.moderation_note || STATUS_TEXT[post.status]}
-              </div>
-            )}
             {visual && <div className="feed-media">{visual}</div>}
             {hasText && (
               <div
@@ -546,7 +532,7 @@ const FeedPost = ({
           {Boolean(burstKey) && <span key={burstKey} className="feed-burst" aria-hidden>❤️</span>}
         </div>
       </div>
-      {isLive && buttons?.length ? (
+      {buttons?.length ? (
         <FeedButtons
           rows={buttons}
           busy={busyButton}

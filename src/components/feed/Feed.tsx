@@ -283,7 +283,7 @@ const Feed = ({
       showToast('Откройте ленту в Telegram');
       return;
     }
-    if ((onlyLike && post.liked) || (post.status && post.status !== 'visible')) return;
+    if (onlyLike && post.liked) return;
     const liked = !post.liked;
     signal(liked ? 'like' : 'unlike', post);
     haptic(liked ? 'light' : 'select');
@@ -750,7 +750,7 @@ const Feed = ({
             />
           </div>
         ) : <h3 className="feed-title">{title}</h3>}
-        {screen.kind === 'feed' && (
+        {screen.kind === 'feed' && variant !== 'miniapp' && (
           <button type="button" className="feed-compose" onClick={writePost} aria-label="Написать пост">
             <i className="icon icon-edit" />
           </button>
@@ -840,6 +840,12 @@ const Feed = ({
             ))}
           </div>
         </Menu>
+      )}
+      {/* The Mini App's «Написать»: the iOS header button's circle, floating in the bottom right corner */}
+      {screen.kind === 'feed' && variant === 'miniapp' && (
+        <button type="button" className="feed-compose feed-fab" onClick={writePost} aria-label="Написать пост">
+          <i className="icon icon-edit" />
+        </button>
       )}
       {viewer && <FeedViewer images={viewer.images} index={viewer.index} onClose={closeViewer} />}
       {toast && <div className="feed-toast" role="status">{toast}</div>}
