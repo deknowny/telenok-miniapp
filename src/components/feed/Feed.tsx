@@ -1,6 +1,6 @@
 // The Телёнок feed, one component for both places it lives: the «Лента» section of the web client
 // and the feed Mini App. Web A's own parts: the tabs «Новое | Подписки | Мои» (TabList), the infinite
-// list (InfiniteScroll), the header buttons, the menu (DropdownMenu/Menu/MenuItem), the round
+// list (InfiniteScroll), the header buttons, the web client's header menu (DropdownMenu/MenuItem), the posts' long-press menu as iOS's (FeedMenu), the round
 // «написать» button (FloatingActionButton), the spinner. Posts are drawn as channel messages
 // (FeedPost), comments as a discussion thread (FeedComments).
 
@@ -9,6 +9,7 @@ import {
 } from '../../lib/teact/teact';
 
 import type { ReportReason } from './api';
+import type { FeedMenuRow } from './FeedMenu';
 import type { NativeSource } from './native';
 import type {
   FeedEmpty, FeedImage, FeedPost as FeedPostType, FeedScope, MineWeek, PostButton,
@@ -22,29 +23,25 @@ import {
   signal, trackVisibility,
 } from './api';
 import {
-  commentsLabel, isPersonPost, personUrl, postLink, postUrl, shareLink,
+  commentsLabel, isPersonPost, personUrl, postLink, postUrl, REPORT_REASONS, shareLink,
 } from './helpers';
 import {
-  BOT, closeMiniApp, haptic, openExternalLink, openMessengerLink, setNativeBack,
+  BOT, closeMiniApp, haptic, nativePopup, openExternalLink, openMessengerLink, setNativeBack,
 } from './host';
 import usePullToRefresh from './usePullToRefresh';
 
 import Button from '../ui/Button';
 import DropdownMenu from '../ui/DropdownMenu';
 import InfiniteScroll from '../ui/InfiniteScroll';
-import Menu from '../ui/Menu';
 import MenuItem from '../ui/MenuItem';
-import MenuSeparator from '../ui/MenuSeparator';
 import Spinner from '../ui/Spinner';
 import TabList from '../ui/TabList';
 import FeedComments from './FeedComments';
+import FeedMenu from './FeedMenu';
 import FeedPost from './FeedPost';
 import FeedViewer from './FeedViewer';
 
-import '../middle/message/MessageContextMenu.scss';
-import '../middle/message/reactions/ReactionSelector.scss';
 import './Feed.scss';
-import reactionStyles from '../middle/message/reactions/ReactionSelectorReaction.module.scss';
 
 export type FeedVariant = 'miniapp' | 'column' | 'page';
 
@@ -86,13 +83,16 @@ const SOURCE_URL = {
   miniapp: 'https://github.com/deknowny/telenok-miniapp',
   web: 'https://github.com/deknowny/telenok-web-client',
 };
-const REPORT_REASONS: { id: ReportReason; text: string }[] = [
-  { id: 'spam', text: 'Спам' },
-  { id: 'violence', text: 'Насилие' },
-  { id: 'porn', text: 'Порнография' },
-  { id: 'illegal', text: 'Незаконный контент' },
-  { id: 'other', text: 'Другое' },
-];
+// «Не показывать такое»: the posts the reader put away stay out of the feed, as iOS's TelenokFeedSettings.hiddenPosts
+const HIDDEN_KEY = 'telenok.feed.hidden';
+
+function hiddenPosts(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
 const REPORT_TOAST = {
   received: 'Спасибо, мы проверим этот пост.',
   already_reported: 'Спасибо, мы проверим этот пост.',
@@ -133,15 +133,9 @@ const Feed = ({
   const [screen, setScreen] = useState<Screen>({ kind: initialScreen } as Screen);
   const [title, setTitle] = useState(TITLE);
   const [viewer, setViewer] = useState<{ images: FeedImage[]; index: number } | undefined>();
-  const [menuPost, setMenuPost] = useState<
-  { post: FeedPostType; x: number; y: number; isReport?: boolean } | undefined
-  >();
-  const menuSwitchRef = useRef(false);
+  const [menuPost, setMenuPost] = useState<{ post: FeedPostType; source: HTMLElement } | undefined>();
+  const [hidden, setHidden] = useState(hiddenPosts);
   const rootRef = useRef<HTMLDivElement>();
-  // The menu stands at the finger, inside the feed (Web A's dynamic menu position)
-  const getMenuRoot = useCallback(() => rootRef.current, []);
-  const getMenuElement = useCallback(() => document.querySelector<HTMLElement>('.feed-post-menu .bubble'), []);
-  const getMenuLayout = useCallback(() => ({ withPortal: true }), []);
   const [toast, setToast] = useState<string | undefined>();
   const [mine, setMine] = useState<FeedPostType[] | 'loading' | 'failed' | undefined>();
   const tabsRef = useRef(tabs);
@@ -149,7 +143,6 @@ const Feed = ({
   const feedScrollTopRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>();
   const toastTimerRef = useRef<number>();
-  const lastPointerRef = useRef({ x: 0, y: 0 });
 
   const switchTab = useCallback((i: number) => {
     setActiveTab(i);
@@ -342,6 +335,22 @@ const Feed = ({
     openScreen({ kind: 'thread', post }, post.stats.comments ? commentsLabel(post.stats.comments) : 'Комментарии');
   }, [openScreen]);
 
+  /** A tap on a card, as iOS's openPost: a person's or Телёнок's post opens its thread; a channel's post opens in
+   * Telegram, at the post. */
+  const handleOpenPost = useCallback((post: FeedPostType) => {
+    if (isPersonPost(post) || post.app_thread) {
+      handleOpenComments(post);
+      return;
+    }
+    const link = postUrl(post);
+    if (!link) {
+      showToast('Закрытый канал');
+      return;
+    }
+    signal('open_post', post);
+    openMessengerLink(link);
+  }, [handleOpenComments, showToast]);
+
   const handleOpenMedia = useCallback((post: FeedPostType, images: FeedImage[], index: number) => {
     signal('open_media', post);
     if (index >= 0) setViewer({ images, index });
@@ -350,6 +359,7 @@ const Feed = ({
   const handleExpand = useCallback((post: FeedPostType) => signal('expand', post), []);
 
   const closeViewer = useCallback(() => setViewer(undefined), []);
+  const closeMenu = useCallback(() => setMenuPost(undefined), []);
 
   const sharePost = useCallback((post: FeedPostType) => {
     const link = shareLink(post);
@@ -390,37 +400,80 @@ const Feed = ({
     }
   }, [showToast, screen, goBack]);
 
-  const copyPostText = useCallback((post: FeedPostType) => {
-    showToast(copyText(post.text || '') ? 'Текст скопирован' : 'Не удалось скопировать');
-  }, [showToast]);
-
-  const runAction = useCallback((id: string, post: FeedPostType) => {
-    if (id === 'forward') sharePost(post);
-    else if (id === 'copy-text') copyPostText(post);
-    else if (id === 'copy-link') copyLink(post);
-    else if (id === 'delete') void removePost(post);
-  }, [sharePost, copyPostText, copyLink, removePost]);
-
-  /** Web A's own items of a channel post's menu, in its order and with its icons (MessageContextMenu). */
-  const postActions = (post: FeedPostType) => {
-    type Action = {
-      id: string; text: string; isDestructive?: boolean; icon: 'copy' | 'link' | 'forward' | 'flag' | 'delete';
-    };
-    const list: Action[] = [];
-    if (post.text) list.push({ id: 'copy-text', text: 'Копировать текст', icon: 'copy' });
-    if (postLink(post) || personUrl(post)) list.push({ id: 'copy-link', text: 'Копировать ссылку', icon: 'link' });
-    if (shareLink(post)) list.push({ id: 'forward', text: 'Переслать', icon: 'forward' });
-    if (post.own) list.push({ id: 'delete', text: 'Удалить', isDestructive: true, icon: 'delete' });
-    else if (isSignedIn() && !post.tg_chat_id) {
-      list.push({ id: 'report', text: 'Пожаловаться', isDestructive: true, icon: 'flag' });
+  /** «Не показывать такое»: the card goes at once and stays out; the server hears the dislike. */
+  const hidePost = useCallback((post: FeedPostType) => {
+    signal('not_interested', post);
+    const next = new Set(hidden);
+    next.add(post.id);
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next].slice(-500)));
+    } catch {
+      // no storage: hidden for this visit
     }
-    return list;
+  }, [hidden]);
+
+  /** «Поделиться» a person's post: Telegram's share sheet with its text, as iOS's. */
+  const sharePerson = useCallback((post: FeedPostType) => {
+    signal('share', post);
+    openMessengerLink(`https://t.me/share/url?url=${encodeURIComponent(post.text || personUrl(post) || '')}`);
+  }, []);
+
+  /** Deleting one's own post asks first, as iOS's action sheet. */
+  const confirmRemove = useCallback((post: FeedPostType) => {
+    const popup = nativePopup();
+    if (popup) {
+      popup('', 'Удалить сообщение?', [
+        { id: 'delete', type: 'destructive', text: 'Удалить' }, { id: 'cancel', type: 'cancel' },
+      ], (id) => id === 'delete' && void removePost(post));
+    } else if (window.confirm('Удалить сообщение?')) {
+      void removePost(post);
+    }
+  }, [removePost]);
+
+  /** The rows of a post's menu, as the iOS feed's (personMenuItems / postMenuItems). */
+  const menuRows = (post: FeedPostType): FeedMenuRow[] => {
+    const reportRows = (back: () => FeedMenuRow[]): FeedMenuRow[] => [
+      { text: 'Назад', icon: 'back', submenu: back },
+      'separator',
+      ...REPORT_REASONS.map((r): FeedMenuRow => ({
+        text: r.text, icon: r.icon, onClick: () => void report(post, r.id),
+      })),
+    ];
+    const rows: FeedMenuRow[] = [];
+    const isMine = SCOPES[activeTab] === 'mine';
+    if (isPersonPost(post)) {
+      if (post.text) rows.push({ text: 'Поделиться', icon: 'share', onClick: () => sharePerson(post) }, 'separator');
+      if (post.own) {
+        rows.push({ text: 'Удалить', icon: 'delete', isDestructive: true, onClick: () => confirmRemove(post) });
+        return rows;
+      }
+      rows.push({ text: 'Не показывать такое', icon: 'thumbDown', onClick: () => hidePost(post) });
+      if (post.author.account !== 'editorial' && !isMine && isSignedIn()) {
+        const main = () => menuRows(post);
+        rows.push({ text: 'Пожаловаться', icon: 'report', submenu: () => reportRows(main) });
+      }
+      return rows;
+    }
+    if (shareLink(post)) rows.push({ text: 'Поделиться', icon: 'share', onClick: () => sharePost(post) });
+    if (postLink(post)) rows.push({ text: 'Копировать ссылку', icon: 'link', onClick: () => copyLink(post) });
+    rows.push({ text: 'Открыть канал', icon: 'channel', onClick: () => handleOpenChannel(post) });
+    if (post.following === false && postLink(post)) {
+      rows.push({ text: 'Подписаться', icon: 'add', onClick: () => handleOpenChannel(post) });
+    }
+    rows.push('separator');
+    rows.push({ text: 'Не показывать такое', icon: 'thumbDown', onClick: () => hidePost(post) });
+    if (!isMine && isSignedIn() && !post.tg_chat_id) {
+      const main = () => menuRows(post);
+      rows.push({ text: 'Пожаловаться', icon: 'report', submenu: () => reportRows(main) });
+    }
+    return rows;
   };
 
-  const handleMenu = useCallback((post: FeedPostType) => {
-    // The page's own menu, not the messenger's popup: the popup holds three buttons, the card's menu more
+  const handleMenu = useCallback((post: FeedPostType, source?: HTMLElement) => {
+    if (!source) return;
     haptic('medium');
-    setMenuPost({ post, x: lastPointerRef.current.x, y: lastPointerRef.current.y });
+    setMenuPost({ post, source });
   }, []);
 
   const handleVisibility = useCallback((post: FeedPostType, position: number, fraction: number) => {
@@ -465,6 +518,7 @@ const Feed = ({
         position={position}
         onLike={handleLike}
         onOpenComments={handleOpenComments}
+        onOpenPost={handleOpenPost}
         onOpenChannel={handleOpenChannel}
         onOpenMedia={handleOpenMedia}
         onMenu={handleMenu}
@@ -589,7 +643,7 @@ const Feed = ({
       >
         <div className="feed-list">
           {/* Every tab draws the same channel post card: no rows of numbers of our own */}
-          {posts.map((p, i) => renderPost(p, i, scope === 'mine'))}
+          {posts.filter((p) => !hidden.has(p.id)).map((p, i) => renderPost(p, i, scope === 'mine'))}
           {footer}
           {scope === 'mine' && tab.isDone && renderSourceLink()}
         </div>
@@ -709,9 +763,6 @@ const Feed = ({
     <div
       ref={rootRef}
       className={buildClassName('TelenokFeed', `feed-${variant}`)}
-      onPointerDownCapture={(e: React.PointerEvent) => {
-        lastPointerRef.current = { x: e.clientX, y: e.clientY };
-      }}
     >
       <div className="feed-header">
         {(showBack || showClose) && (
@@ -770,76 +821,16 @@ const Feed = ({
         {screen.kind === 'connect' && renderConnect()}
       </div>
       {menuPost && (
-        <Menu
-          isOpen
-          anchor={{ x: menuPost.x, y: menuPost.y }}
-          getTriggerElement={getMenuRoot}
-          getRootElement={getMenuRoot}
-          getMenuElement={getMenuElement}
-          getLayout={getMenuLayout}
-          className="MessageContextMenu fluid with-reactions feed-post-menu"
-          autoClose
-          withPortal
-          onClose={() => {
-            // «Пожаловаться» and «Назад» swap the items; the menu stays
-            if (menuSwitchRef.current) menuSwitchRef.current = false;
-            else setMenuPost(undefined);
-          }}
-        >
-          {/* Web A's message menu: the reactions bar on top (the feed has one reaction, the like), then the items */}
-          {!menuPost.isReport && isSignedIn() && !menuPost.post.own && (
-            <div className="ReactionSelector">
-              <div className="ReactionSelector__bubble-small" />
-              <div className="ReactionSelector__items-wrapper">
-                <div className="ReactionSelector__bubble-big" />
-                <div className="ReactionSelector__items">
-                  <div className="ReactionSelector__reactions">
-                    <div
-                      className={buildClassName(reactionStyles.root, menuPost.post.liked && reactionStyles.chosen)}
-                      role="button"
-                      aria-label="Нравится"
-                      onClick={() => handleLike(menuPost.post)}
-                    >
-                      <span className="feed-menu-reaction">❤️</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          <div className="MessageContextMenu_items scrollable-content custom-scroll">
-            {menuPost.isReport ? [
-              <MenuItem
-                icon="arrow-left"
-                onClick={() => {
-                  menuSwitchRef.current = true;
-                  setMenuPost({ ...menuPost, isReport: false });
-                }}
-              >
-                Назад
-              </MenuItem>,
-              <MenuSeparator />,
-              ...REPORT_REASONS.map((r) => (
-                <MenuItem onClick={() => void report(menuPost.post, r.id)}>{r.text}</MenuItem>
-              )),
-            ] : postActions(menuPost.post).map((a) => (
-              <MenuItem
-                icon={a.icon}
-                destructive={a.isDestructive}
-                onClick={() => {
-                  if (a.id !== 'report') {
-                    runAction(a.id, menuPost.post);
-                    return;
-                  }
-                  menuSwitchRef.current = true;
-                  setMenuPost({ ...menuPost, isReport: true });
-                }}
-              >
-                {a.text}
-              </MenuItem>
-            ))}
-          </div>
-        </Menu>
+        <FeedMenu
+          key={menuPost.post.id}
+          kind="post"
+          source={menuPost.source}
+          rows={menuRows(menuPost.post)}
+          reaction={!menuPost.post.status || menuPost.post.status === 'visible'
+            ? { isChosen: Boolean(menuPost.post.liked), onClick: () => handleLike(menuPost.post) }
+            : undefined}
+          onClose={closeMenu}
+        />
       )}
       {/* The Mini App's «Написать»: the iOS header button's circle, floating in the bottom right corner */}
       {screen.kind === 'feed' && variant === 'miniapp' && (

@@ -9,6 +9,8 @@
 
 import { memo, useEffect, useRef, useState } from '../../lib/teact/teact';
 
+import type { ReportReason } from './api';
+import type { FeedMenuRow } from './FeedMenu';
 import type { CommentThread } from './helpers';
 import type { FeedPost, ScoredComment } from './types';
 
@@ -17,14 +19,15 @@ import {
   addComment, fetchComments, removeComment, reportComment, signal,
 } from './api';
 import {
-  commenterName, commentFace, commentsLabel, commentsLink, formatCount, formatStamp, peerColorKey, plural,
-  reactionPills, threads,
+  commenterName, commentFace, commentsLabel, commentsLink, formatTime, peerColorKey, plural, reactionPills,
+  REPORT_REASONS, threads,
 } from './helpers';
 import { getReaderPhoto, openMessengerLink } from './host';
 import renderEntities from './renderEntities';
 
 import Spinner from '../ui/Spinner';
 import FeedAvatar from './FeedAvatar';
+import FeedMenu from './FeedMenu';
 import FeedReactions from './FeedReactions';
 
 type OwnProps = {
@@ -35,6 +38,16 @@ type OwnProps = {
 
 /** The deepest level drawn; deeper answers go on behind «Продолжить ветку». */
 const MAX_DEPTH = 3;
+const LONG_PRESS_MS = 480;
+
+/** Telegram's read checks after an outgoing message's time (✓✓), 15 × 10. */
+function ReadChecks() {
+  return (
+    <svg className="feed-comment-checks" viewBox="0 0 15 10" width="15" height="10" aria-hidden>
+      <path d="M1 5.4l2.6 2.7L9.4 1.6M6.2 7.4l.8.7 5.8-6.5" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
 
 type TreeRow = {
   /** A comment, or the «Продолжить ветку» pill of a branch cut at MAX_DEPTH. */
@@ -96,7 +109,8 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
   const [canHide, setCanHide] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<ScoredComment | undefined>();
-  const [selected, setSelected] = useState<number | undefined>();
+  const [menu, setMenu] = useState<{ comment: ScoredComment; source: HTMLElement } | undefined>();
+  const pressRef = useRef<{ timer?: number; x: number; y: number }>({ x: 0, y: 0 });
   const [isSending, setIsSending] = useState(false);
   const [isFailed, setIsFailed] = useState(false);
   const [openDeep, setOpenDeep] = useState<Set<number>>(() => new Set());
@@ -139,23 +153,74 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
     return lines;
   }
 
-  function toggleSelected(id: number) {
-    setSelected(selected === id ? undefined : id);
+  /** A long press on a comment, as iOS's: the bubble lifts over the blurred thread with its menu under it. */
+  function pressHandlers(c: ScoredComment) {
+    const cancel = () => {
+      clearTimeout(pressRef.current.timer);
+      pressRef.current.timer = undefined;
+    };
+    const open = (e: { currentTarget: EventTarget }) => {
+      const bubble = (e.currentTarget as HTMLElement).querySelector<HTMLElement>('.message-content');
+      if (bubble) setMenu({ comment: c, source: bubble });
+    };
+    return {
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.button > 0) return;
+        cancel();
+        pressRef.current.x = e.clientX;
+        pressRef.current.y = e.clientY;
+        const target = { currentTarget: e.currentTarget };
+        pressRef.current.timer = window.setTimeout(() => {
+          pressRef.current.timer = undefined;
+          open(target);
+        }, LONG_PRESS_MS);
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        if (Math.hypot(e.clientX - pressRef.current.x, e.clientY - pressRef.current.y) > 8) cancel();
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      onPointerLeave: cancel,
+      onContextMenu: (e: React.MouseEvent) => {
+        e.preventDefault();
+        cancel();
+        open(e);
+      },
+    };
   }
 
   function renderComment(row: TreeRow) {
     const c = row.comment!;
-    const face = commentFace(c, post, getReaderPhoto());
-    const pills = reactionPills(c.reaction_counts);
+    // The reader's own comment in Телёнок's thread is an outgoing message, as iOS draws it: on the right, no face
+    // and no name, the read checks after its time
+    const isOut = isOwnThread && Boolean(c.own);
+    const face = isOut ? undefined : commentFace(c, post, getReaderPhoto());
+    // The comment's likes are Telegram's ❤️ reaction on iOS (its synthetic message)
+    const pills = c.reaction_counts && Object.keys(c.reaction_counts).length
+      ? reactionPills(c.reaction_counts)
+      : c.reactions ? [{
+        emoji: '❤️', count: c.reactions, chosen: false, isLike: true,
+      }] : [];
+    const metaContent = (
+      <>
+        <span className="message-time">{formatTime(c.date)}</span>
+        {isOut && <ReadChecks />}
+      </>
+    );
+    const meta = <span className="MessageMeta" dir="ltr">{metaContent}</span>;
+    // As Telegram's bubble: the time's room at the end of the text, so the bubble widens to keep it on the last
+    // line (or the time takes a line of its own)
+    const spacer = <span className="feed-meta-spacer" aria-hidden>{metaContent}</span>;
     return (
       <div
-        className={buildClassName('feed-comment', c.folded && 'feed-comment-folded')}
+        className={buildClassName('feed-comment', c.folded && 'feed-comment-folded', isOut && 'feed-comment-out')}
         data-comment-id={c.message_id}
         style={`--feed-depth: ${row.depth}`}
-        onClick={isOwnThread && canComment ? () => toggleSelected(c.message_id) : undefined}
+        {...pressHandlers(c)}
       >
         {renderLines(row)}
-        {face ? <FeedAvatar author={face} size={34} /> : (
+        {isOut && row.depth > 0 && <i className="feed-out-reach" aria-hidden />}
+        {isOut ? undefined : face ? <FeedAvatar author={face} size={34} /> : (
           <div className="Avatar feed-avatar no-photo feed-avatar-anon" style="--_size: 34px" aria-hidden>
             <div className="inner"><i className="icon icon-user" /></div>
           </div>
@@ -169,72 +234,72 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
               )}
             >
               <div className="content-inner">
-                <div className="message-title">
-                  <span className="sender-title">{commenterName(c, post)}</span>
-                  {c.from_channel && <span className="admin-title">автор</span>}
-                </div>
-                <div className="text-content clearfix with-meta" dir="auto">
-                  {renderEntities(c.text, c.entities)}
-                  {!pills.length && (
-                    <span className="MessageMeta" dir="ltr">
-                      {Boolean(c.reactions) && (
-                        <span className="feed-comment-likes">
-                          ♥
-                          {formatCount(c.reactions)}
-                        </span>
-                      )}
-                      <span className="message-time">{formatStamp(c.date)}</span>
-                    </span>
-                  )}
-                </div>
-                {Boolean(pills.length) && (
-                  <FeedReactions pills={pills}>
-                    <span className="MessageMeta" dir="ltr">
-                      <span className="message-time">{formatStamp(c.date)}</span>
-                    </span>
-                  </FeedReactions>
+                {!isOut && (
+                  <div className="message-title">
+                    <span className="sender-title">{commenterName(c, post)}</span>
+                    {c.from_channel && <span className="admin-title">автор</span>}
+                  </div>
                 )}
+                <div className="text-content clearfix with-meta feed-comment-text" dir="auto">
+                  {renderEntities(c.text, c.entities)}
+                  {spacer}
+                  {!pills.length && meta}
+                </div>
+                {Boolean(pills.length) && <FeedReactions pills={pills}>{meta}</FeedReactions>}
               </div>
             </div>
           </div>
-          {selected === c.message_id && renderActions(c)}
         </div>
       </div>
     );
   }
 
-  /** What a tap on a comment of Телёнок's own thread offers: answer it, delete one's own, hide or report another's. */
-  function renderActions(c: ScoredComment) {
-    const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
-    return (
-      <div className="feed-comment-actions" onClick={stop}>
-        <button
-          type="button"
-          className="feed-chip feed-chip-link"
-          onClick={() => {
-            setReplyTo(c);
-            setSelected(undefined);
-            inputRef.current?.focus();
-          }}
-        >
-          Ответить
-        </button>
-        {(c.own || canHide) && (
-          <button type="button" className="feed-chip feed-chip-link" onClick={() => remove(c)}>
-            {c.own ? 'Удалить' : 'Скрыть'}
-          </button>
-        )}
-        {!c.own && (
-          <button type="button" className="feed-chip feed-chip-link" onClick={() => report(c)}>
-            Пожаловаться
-          </button>
-        )}
-      </div>
-    );
+  /** The rows of a comment's menu, as iOS's: «Ответить», «Скопировать», then the thread's own actions. */
+  function menuRows(c: ScoredComment): FeedMenuRow[] {
+    const rows: FeedMenuRow[] = [];
+    if (isOwnThread && canComment) {
+      rows.push({
+        text: 'Ответить',
+        icon: 'reply',
+        onClick: () => {
+          setReplyTo(c);
+          inputRef.current?.focus();
+        },
+      });
+    }
+    if (c.text) {
+      rows.push({
+        text: 'Скопировать',
+        icon: 'copy',
+        onClick: () => {
+          void navigator.clipboard?.writeText(c.text).then(() => onToast?.('Текст скопирован'), () => undefined);
+        },
+      });
+    }
+    if (!isOwnThread || !canComment) return rows;
+    const own: FeedMenuRow[] = [];
+    if (c.own) {
+      own.push({ text: 'Удалить', icon: 'delete', isDestructive: true, onClick: () => void remove(c) });
+    } else {
+      const main = () => menuRows(c);
+      own.push({
+        text: 'Пожаловаться',
+        icon: 'report',
+        submenu: () => [
+          { text: 'Назад', icon: 'back', submenu: main },
+          'separator',
+          ...REPORT_REASONS.map((r): FeedMenuRow => ({
+            text: r.text, icon: r.icon, onClick: () => void report(c, r.id),
+          })),
+        ],
+      });
+      if (canHide) own.push({ text: 'Скрыть', icon: 'delete', isDestructive: true, onClick: () => void remove(c) });
+    }
+    if (rows.length) rows.push('separator');
+    return [...rows, ...own];
   }
 
   async function remove(c: ScoredComment) {
-    setSelected(undefined);
     if (!await removeComment(post, c.message_id)) {
       onToast?.('Не удалось удалить');
       return;
@@ -245,9 +310,8 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
     onToast?.(c.own ? 'Комментарий удалён' : 'Комментарий скрыт');
   }
 
-  async function report(c: ScoredComment) {
-    setSelected(undefined);
-    const outcome = await reportComment(post, c.message_id, 'spam');
+  async function report(c: ScoredComment, reason: ReportReason = 'spam') {
+    const outcome = await reportComment(post, c.message_id, reason);
     onToast?.(outcome === 'received' || outcome === 'already_reported' ? 'Жалоба отправлена'
       : outcome === 'too_many' ? 'Слишком много жалоб — попробуйте позже' : 'Не удалось отправить жалобу');
   }
@@ -370,14 +434,17 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
 
   return (
     <div ref={ref} className="feed-comments">
-      <div className="feed-comments-head">
-        <span className="feed-chip">Начало обсуждения</span>
-        {allLink && (
-          <button type="button" className="feed-chip feed-chip-link" onClick={() => openMessengerLink(allLink)}>
-            Все комментарии
-          </button>
-        )}
-      </div>
+      {/* Telegram's discussion begins with its service line; Телёнок's own thread has none (iOS) */}
+      {!isOwnThread && (
+        <div className="feed-comments-head">
+          <span className="feed-chip">Начало обсуждения</span>
+          {allLink && (
+            <button type="button" className="feed-chip feed-chip-link" onClick={() => openMessengerLink(allLink)}>
+              Все комментарии
+            </button>
+          )}
+        </div>
+      )}
       {open.map((t) => renderThread(t))}
       {Boolean(folded.length) && !isFoldedShown && (
         <button type="button" className="feed-folded-toggle" onClick={() => setIsFoldedShown(true)}>
@@ -392,6 +459,15 @@ const FeedComments = ({ post, onTitle, onToast }: OwnProps) => {
       )}
       {isFoldedShown && folded.map((t) => renderThread(t))}
       {renderComposer()}
+      {menu && (
+        <FeedMenu
+          key={menu.comment.message_id}
+          kind="comment"
+          source={menu.source}
+          rows={menuRows(menu.comment)}
+          onClose={() => setMenu(undefined)}
+        />
+      )}
     </div>
   );
 };

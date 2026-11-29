@@ -1,6 +1,8 @@
 // Pure helpers of the feed: numbers, dates, names, colours, links, comment threads. They match the
 // first Mini App of the feed (telenok/server/webapp/render.js), so both draw the same post the same way.
 
+import type { ReportReason } from './api';
+import type { IosMenuIcon } from './iosIcons';
 import type {
   CommentAuthor, FeedAuthor, FeedEntity, FeedPost, PeerColor, ScoredComment,
 } from './types';
@@ -381,3 +383,147 @@ export function withoutTrailingTags(text: string) {
   if (!m || m.index === undefined || !text.slice(0, m.index).trim()) return text;
   return text.slice(0, m.index);
 }
+
+// MARK: the card's arrangement (iOS TelenokFeedAdaptiveLayout, TelenokFeedPostItem)
+
+/** The reader's «visuality» (0 a reader of text … 1 a looker at pictures): iOS's default, 0.2. */
+export const FEED_VISUALITY = 0.2;
+
+export type FeedShape = 'textOnly' | 'photoLead' | 'photoBalanced' | 'photoTextLead' | 'album' | 'video' | 'link'
+  | 'other';
+
+/** Lines of text at the feed column's width, roughly (≈ 40 characters a line), as iOS's TelenokFeedPostShape.lines. */
+export function textLines(text: string) {
+  if (!text) return 0;
+  return text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 40)), 0);
+}
+
+/** What leads in the post. Text the iOS card leaves to Telegram's bubble (spoilers) does not count, as there. */
+export function postShape(post: Pick<FeedPost, 'text' | 'media' | 'entities' | 'all_entities'>): FeedShape {
+  const entities = post.all_entities || post.entities || [];
+  const text = entities.some((e) => e.kind === 'spoiler') ? '' : post.text || '';
+  const media = post.media;
+  if (!media) return 'textOnly';
+  if ('photo' in media) {
+    const n = textLines(text);
+    return n <= 2 ? 'photoLead' : n <= 7 ? 'photoBalanced' : 'photoTextLead';
+  }
+  if ('album' in media) return 'album';
+  if ('video' in media) return 'video';
+  if ('link' in media) return 'link';
+  return 'other';
+}
+
+export type CardLayout =
+  | { kind: 'textOnly' }
+  | { kind: 'thumbnail'; size: number }
+  | { kind: 'wide'; maxTall: number }
+  | { kind: 'strip' }
+  | { kind: 'grid' }
+  | { kind: 'videoCompact'; width: number; height: number }
+  | { kind: 'videoWide'; maxTall: number }
+  | { kind: 'linkThumbnail' }
+  | { kind: 'linkWide' };
+
+/** Thumbnails grow with v: 72 + 16·v pt. */
+export function thumbnailSize(v = FEED_VISUALITY) {
+  return Math.round(72 + 16 * Math.min(Math.max(v, 0), 1));
+}
+
+/** How a post's card is arranged (iOS TelenokFeedAdaptiveLayout.of). */
+export function cardLayout(
+  post: Pick<FeedPost, 'text' | 'media' | 'entities' | 'all_entities'>, v = FEED_VISUALITY,
+): CardLayout {
+  const thumb = thumbnailSize(v);
+  const grow = Math.min(Math.max((v - 0.4) / 0.4, 0), 1);
+  const shape = postShape(post);
+  const media = post.media;
+  switch (shape) {
+    case 'photoLead':
+      return { kind: 'wide', maxTall: 0.75 + 0.5 * grow };
+    case 'photoBalanced':
+      return v >= 0.5 ? { kind: 'wide', maxTall: 0.75 + 0.5 * grow } : { kind: 'thumbnail', size: thumb };
+    case 'photoTextLead':
+      return v >= 0.75 ? { kind: 'wide', maxTall: 0.5625 } : { kind: 'thumbnail', size: thumb };
+    case 'album': {
+      const n = media && 'album' in media ? media.album._0.length : 0;
+      return v >= 0.6 && n >= 3 ? { kind: 'grid' } : { kind: 'strip' };
+    }
+    case 'video': {
+      const poster = media && 'video' in media ? media.video._0.poster : undefined;
+      const vertical = poster ? poster.width / Math.max(1, poster.height) < 0.9 : false;
+      if (v >= 0.5) return { kind: 'videoWide', maxTall: vertical ? 1.25 : 0.5625 };
+      const width = Math.round(thumb * 16 / 9 * 0.82);
+      return { kind: 'videoCompact', width, height: Math.floor(width * 9 / 16) };
+    }
+    case 'link': {
+      const hasImage = Boolean(media && 'link' in media && media.link._0.image);
+      return hasImage && v >= 0.7 ? { kind: 'linkWide' } : { kind: 'linkThumbnail' };
+    }
+    default:
+      return { kind: 'textOnly' };
+  }
+}
+
+/** Lines the card shows before «Подробнее» (iOS: a reader of text gets more lines than a looker). */
+export function maxTextLines(shape: FeedShape, v = FEED_VISUALITY) {
+  if (shape === 'textOnly') return Math.round(14 - 6 * v);
+  if (shape === 'photoTextLead') return Math.round(10 - 6 * v);
+  return Math.round(8 - 3 * v);
+}
+
+/** Where a sentence or a paragraph ends (iOS telenokFeedCutAtSentence): before a line break, after .!?…») + space. */
+export function sentenceEnds(text: string) {
+  const ends = new Set<number>();
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\n') ends.add(i);
+    else if ('.!?…»)'.includes(c) && i + 1 < text.length && (text[i + 1] === ' ' || text[i + 1] === '\n')) {
+      ends.add(i + 1);
+    }
+  }
+  return [...ends].sort((a, b) => b - a);
+}
+
+/** How the laid-out text answers: its lines, and how many the first `length` characters take with a token after. */
+export interface TextLines {
+  total: number;
+  /** Lines of text.slice(0, length) followed by « Подробнее». */
+  withMore: (length: number) => number;
+  /** The longest beginning that ends on line `lines` with «… Подробнее» after it. */
+  truncate: (lines: number) => number;
+}
+
+export type TextCut = { at: number; ellipsis: boolean };
+
+/**
+ * Where the card cuts a long text (iOS TelenokFeedPostItem.placeText): nothing when it fits in `maxLines`; else at
+ * the last sentence or paragraph end that keeps « Подробнее» within the lines, when that end is not too early
+ * (at least 60 % of them, 2 at least); else Telegram's own truncation, «… Подробнее» at the end of the last line.
+ */
+export function textCut(text: string, maxLines: number, lines: TextLines): TextCut | undefined {
+  if (maxLines <= 0 || lines.total <= maxLines) return undefined;
+  const minLines = Math.max(2, Math.round(maxLines * 0.6));
+  let tries = 0;
+  for (const end of sentenceEnds(text)) {
+    const at = text.slice(0, end).trimEnd().length;
+    if (!at) continue;
+    const n = lines.withMore(at);
+    if (n <= maxLines) {
+      if (n >= minLines) return { at, ellipsis: false };
+      break;
+    }
+    tries += 1;
+    if (tries > 24) break;
+  }
+  return { at: lines.truncate(maxLines), ellipsis: true };
+}
+
+// iOS's report reasons with their icons (Telenok.Feed.Report*)
+export const REPORT_REASONS: { id: ReportReason; text: string; icon: IosMenuIcon }[] = [
+  { id: 'spam', text: 'Спам', icon: 'delete' },
+  { id: 'violence', text: 'Насилие', icon: 'violence' },
+  { id: 'porn', text: 'Порнография', icon: 'porn' },
+  { id: 'illegal', text: 'Незаконный контент', icon: 'illegal' },
+  { id: 'other', text: 'Другое', icon: 'report' },
+];

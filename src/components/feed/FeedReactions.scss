@@ -28,7 +28,7 @@
     align-self: flex-end;
 
     height: auto;
-    margin-bottom: -2px;
+    margin-bottom: 0px;
     margin-left: auto;
     padding: 0 0 0 0.25rem;
 
@@ -45,10 +45,6 @@
     .message-time {
       margin-right: 0;
       font-size: 0.6875rem;
-    }
-
-    .icon-eye {
-      margin: 0 -0.0625rem 0.0625rem 0;
     }
 
     .message-views {

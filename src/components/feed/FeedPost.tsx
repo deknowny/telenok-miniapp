@@ -3,16 +3,19 @@
 // views and time (`.Reactions` + `.MessageMeta`), and the «N комментариев» bar (`.CommentButton`)
 // with the latest commenters' faces. Double tap likes, a long press (or right click) opens the menu.
 
-import { memo, useEffect, useRef, useState } from '../../lib/teact/teact';
+import {
+  memo, useEffect, useLayoutEffect, useRef, useState,
+} from '../../lib/teact/teact';
 
+import type { TextCut, TextLines } from './helpers';
 import type { NativeInfo, NativeSource } from './native';
 import type { FeedImage, FeedPost as FeedPostType, PostButton } from './types';
 
 import buildClassName from '../../util/buildClassName';
 import {
-  authorLine, cardAuthor, collapsePoint, collectibleAccent, commentsLabel, cutEntities, formatCount, formatDuration,
-  formatTime, forwardLine, isEdited, isPersonPost, peerColorKey, peerHue, placeholderGradient, plural, postTopic,
-  reactionPills, withoutTrailingTags,
+  authorLine, cardAuthor, cardLayout, collectibleAccent, commentsLabel, cutEntities, formatCount, formatDuration,
+  formatTime, forwardLine, isEdited, isPersonPost, maxTextLines, peerColorKey, peerHue, placeholderGradient, plural,
+  postShape, postTopic, reactionPills, textCut, withoutTrailingTags,
 } from './helpers';
 import renderEntities from './renderEntities';
 
@@ -34,9 +37,12 @@ type OwnProps = {
   noComments?: boolean;
   onLike: (post: FeedPostType, onlyLike?: boolean) => void;
   onOpenComments: (post: FeedPostType) => void;
+  /** A tap on the card (iOS openPost): a person's post opens its thread, a channel's post opens in Telegram. */
+  onOpenPost?: (post: FeedPostType) => void;
   onOpenChannel: (post: FeedPostType) => void;
   onOpenMedia: (post: FeedPostType, images: FeedImage[], index: number) => void;
-  onMenu: (post: FeedPostType) => void;
+  /** A long press: the post's menu under its card (`source`). */
+  onMenu: (post: FeedPostType, source?: HTMLElement) => void;
   onExpand: (post: FeedPostType) => void;
   /** A tap on one of the post's inline buttons; resolves when its answer came (the button's spinner till then). */
   onButton?: (post: FeedPostType, button: PostButton) => Promise<void> | void;
@@ -47,6 +53,88 @@ type OwnProps = {
 
 const LONG_PRESS_MS = 480;
 const DOUBLE_TAP_MS = 320;
+const MORE = 'Подробнее';
+
+/**
+ * The laid-out text as iOS's TextNode answers it: its lines (the computed line height from the first line's top),
+ * and where a beginning of it ends with a token after it. `root` holds the text's own text nodes; the views and time,
+ * «Подробнее» and a picture beside the text are left out. Undefined when the text nodes are not the text (an entity
+ * drew something else).
+ */
+function measureLines(root: HTMLElement, text: string): TextLines | undefined {
+  const nodes: { node: Text; start: number }[] = [];
+  let length = 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => ((n.parentElement?.closest(
+      '.MessageMeta, .feed-read-more, .feed-beside, .feed-link, .feed-poll',
+    ))
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    nodes.push({ node: n as Text, start: length });
+    length += (n as Text).length;
+  }
+  if (length !== text.length || !length) return undefined;
+  const style = getComputedStyle(root);
+  const lineHeight = parseFloat(style.lineHeight);
+  if (!lineHeight) return undefined;
+  const box = root.getBoundingClientRect();
+  const contentTop = box.top + parseFloat(style.paddingTop);
+  const right = box.right - parseFloat(style.paddingRight);
+  const beside = root.querySelector('.feed-beside')?.getBoundingClientRect();
+  const range = document.createRange();
+  const rectOf = (i: number) => {
+    let k = nodes.length - 1;
+    while (k > 0 && nodes[k].start > i) k--;
+    range.setStart(nodes[k].node, i - nodes[k].start);
+    range.setEnd(nodes[k].node, i - nodes[k].start + 1);
+    const rects = range.getClientRects();
+    return rects[rects.length - 1] || range.getBoundingClientRect();
+  };
+  const lineOf = (r: DOMRect) => Math.max(0, Math.floor((r.top + r.height / 2 - contentTop) / lineHeight));
+  // A line's right edge: the column, or the picture's left beside it, 10 before it
+  const rightOf = (line: number) => {
+    const y = contentTop + (line + 0.5) * lineHeight;
+    return beside && y < beside.bottom + 2 ? Math.min(right, beside.left - 10) : right;
+  };
+  const probe = document.createElement('span');
+  probe.className = 'feed-read-more';
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+  root.appendChild(probe);
+  const widthOf = (s: string) => {
+    probe.textContent = s;
+    return probe.getBoundingClientRect().width;
+  };
+  const more = widthOf(` ${MORE}`);
+  const truncated = widthOf(`… ${MORE}`);
+  probe.remove();
+  // The last character that is not a line break or a space at a line's end
+  const visible = (i: number) => !/\s/.test(text[i]);
+  let last = text.length - 1;
+  while (last > 0 && !visible(last)) last--;
+  const total = lineOf(rectOf(last)) + 1;
+  return {
+    total,
+    withMore: (n) => {
+      let i = n - 1;
+      while (i > 0 && !visible(i)) i--;
+      const r = rectOf(i);
+      const line = lineOf(r);
+      return r.right + more <= rightOf(line) + 0.5 ? line + 1 : line + 2;
+    },
+    truncate: (lines) => {
+      // The last character on line `lines` after which «… Подробнее» still fits
+      let i = text.length - 1;
+      while (i > 0 && lineOf(rectOf(i)) > lines - 1) i--;
+      while (i > 0) {
+        const r = rectOf(i);
+        if (visible(i) && r.right + truncated <= rightOf(lines - 1) + 0.5) break;
+        i--;
+      }
+      return i + 1;
+    },
+  };
+}
 
 let visibilityObserver: IntersectionObserver | undefined;
 const visibilityHandlers = new WeakMap<Element, (fraction: number) => void>();
@@ -105,15 +193,20 @@ function Picture({
 
 const FeedPost = ({
   post, position, isFull, noComments,
-  onLike, onOpenComments, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, onButton, native,
+  onLike, onOpenComments, onOpenPost, onOpenChannel, onOpenMedia, onMenu, onExpand, onVisibility, onButton, native,
 }: OwnProps) => {
   const ref = useRef<HTMLDivElement>();
   const [isExpanded, setIsExpanded] = useState(Boolean(isFull));
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
-  const gestureRef = useRef<{ timer?: number; x: number; y: number; lastTap: number; pressed?: boolean }>({
+  const gestureRef = useRef<{
+    timer?: number; x: number; y: number; lastTap: number; pressed?: boolean; tapTimer?: number;
+  }>({
     x: 0, y: 0, lastTap: 0,
   });
+  const textRef = useRef<HTMLDivElement>();
+  // Where the card cuts the text, once it is laid out (undefined: not measured yet, null: it fits)
+  const [cut, setCut] = useState<TextCut | false | undefined>(undefined);
 
   useEffect(() => {
     if (!onVisibility || !ref.current || post.own) return undefined;
@@ -175,7 +268,24 @@ const FeedPost = ({
   const buttons = nativeInfo?.buttons ?? post.buttons;
   const text = withoutTrailingTags(post.text || '');
   const entities = cutEntities(post.all_entities || post.entities || [], text.length);
-  const cut = isExpanded ? undefined : collapsePoint(text);
+  // The card's arrangement as the iOS feed's (TelenokFeedAdaptiveLayout at the reader's visuality); on top of its
+  // thread an album shows all its pictures
+  const shape = postShape(post);
+  let layout = cardLayout(post);
+  if (isFull && shape === 'album') layout = { kind: 'grid' };
+  const maxLines = isExpanded ? 0 : maxTextLines(shape);
+
+  // The text is cut by its lines on the card, as iOS's TextNode: measured once laid out whole
+  useLayoutEffect(() => {
+    if (!maxLines) {
+      setCut(false);
+      return;
+    }
+    if (cut !== undefined || !textRef.current) return;
+    const lines = measureLines(textRef.current, text);
+    setCut((lines && textCut(text, maxLines, lines)) || false);
+  }, [cut, maxLines, text]);
+  const isCut = Boolean(cut) && !isExpanded;
 
   // MARK: gestures
 
@@ -194,7 +304,7 @@ const FeedPost = ({
     gestureRef.current.timer = window.setTimeout(() => {
       gestureRef.current.timer = undefined;
       gestureRef.current.pressed = true;
-      onMenu(post);
+      onMenu(post, ref.current?.querySelector<HTMLElement>('.message-content') || undefined);
     }, LONG_PRESS_MS);
   };
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -212,18 +322,31 @@ const FeedPost = ({
     }
     if (!wasShortTap || isInteractive(e.target)) return;
     const now = Date.now();
+    clearTimeout(gestureRef.current.tapTimer);
     if (now - gestureRef.current.lastTap < DOUBLE_TAP_MS) {
       gestureRef.current.lastTap = 0;
       setBurstKey((k) => k + 1);
       like(true);
-    } else {
-      gestureRef.current.lastTap = now;
+      return;
     }
+    gestureRef.current.lastTap = now;
+    // A single tap waits for the double tap to fail, as iOS's: on a cut text it opens the rest in place, elsewhere
+    // it opens the post
+    const onText = Boolean((e.target as HTMLElement | null)?.closest?.('.feed-text'));
+    gestureRef.current.tapTimer = window.setTimeout(() => {
+      gestureRef.current.lastTap = 0;
+      if (onText && isCut) {
+        setIsExpanded(true);
+        onExpand(post);
+      } else if (!isFull) {
+        onOpenPost?.(post);
+      }
+    }, DOUBLE_TAP_MS);
   };
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     cancelPress();
-    onMenu(post);
+    onMenu(post, ref.current?.querySelector<HTMLElement>('.message-content') || undefined);
   };
 
   // MARK: parts
@@ -270,8 +393,57 @@ const FeedPost = ({
     );
   }
 
+  /** A picture beside the text, top right (iOS's thumbnail and compact video: the text wraps around it). */
+  function renderBeside() {
+    if (!media) return undefined;
+    if (layout.kind === 'thumbnail' && 'photo' in media) {
+      const img = media.photo._0;
+      return (
+        <div className="feed-beside" style={`--feed-beside-w: ${layout.size}px; --feed-beside-h: ${layout.size}px`}>
+          <Picture image={img} ratio={1} onClick={() => onOpenMedia(post, [img], 0)} />
+        </div>
+      );
+    }
+    if (layout.kind === 'videoCompact' && 'video' in media) {
+      const v = media.video._0;
+      return (
+        <div
+          className="feed-beside feed-beside-video"
+          style={`--feed-beside-w: ${layout.width}px; --feed-beside-h: ${layout.height}px`}
+        >
+          <Picture image={v.poster} ratio={layout.width / layout.height} onClick={() => onOpenMedia(post, [], -1)} />
+          <i className="feed-play-compact" aria-hidden />
+        </div>
+      );
+    }
+    return undefined;
+  }
+
+  /** An album as iOS's strip: up to four square tiles in the text column, «+N» on the last. */
+  function renderStrip() {
+    if (!media || !('album' in media)) return undefined;
+    const list = media.album._0;
+    const shown = list.slice(0, 4);
+    return (
+      <div className="feed-strip">
+        {shown.map((img, i) => (
+          <div className="feed-strip-tile">
+            <Picture image={img} ratio={1} onClick={() => onOpenMedia(post, list, i)} />
+            {i === shown.length - 1 && list.length > shown.length && (
+              <span className="feed-album-more feed-strip-more">
+                +
+                {list.length - shown.length}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   function renderVisualMedia() {
     if (!media) return undefined;
+    if (layout.kind === 'thumbnail' || layout.kind === 'videoCompact' || layout.kind === 'strip') return undefined;
     if ('photo' in media) {
       const img = media.photo._0;
       return <Picture image={img} onClick={() => onOpenMedia(post, [img], 0)} />;
@@ -338,16 +510,24 @@ const FeedPost = ({
     if (!media) return undefined;
     if ('link' in media) {
       const l = media.link._0;
+      // iOS's link preview: the inline block in the channel's colour, site and title 14 semibold, the text 14 in
+      // three lines at most, a 54-point picture top right (a looker's large one under the text)
+      const isWide = layout.kind === 'linkWide';
       return (
-        <div className="WebPage peer-color-5 feed-webpage" onClick={() => window.open(l.url, '_blank', 'noopener')}>
-          <div className="WebPage--content">
-            <div className="WebPage-text">
-              {l.site && <p className="site-name">{l.site}</p>}
-              {l.title && <p className="site-title">{l.title}</p>}
-              {l.description && <p className="site-description">{l.description}</p>}
-            </div>
-            {l.image && <Picture image={l.image} className="feed-webpage-image" />}
-          </div>
+        <div
+          className={buildClassName(
+            'feed-link', `peer-color-${nameKey}`, Boolean(l.image) && !isWide && 'feed-link-inline',
+          )}
+          style={nameStyle}
+          role="button"
+          tabIndex={0}
+          onClick={() => window.open(l.url, '_blank', 'noopener')}
+        >
+          {l.image && !isWide && <Picture image={l.image} ratio={1} className="feed-link-thumb" />}
+          {l.site && <div className="feed-link-site">{l.site}</div>}
+          {l.title && <div className="feed-link-title">{l.title}</div>}
+          {l.description && <div className="feed-link-text">{l.description}</div>}
+          {l.image && isWide && <Picture image={l.image} className="feed-link-image" />}
         </div>
       );
     }
@@ -386,12 +566,12 @@ const FeedPost = ({
 
   function renderText() {
     if (!text.trim()) return undefined;
-    if (cut === undefined) return renderEntities(text, entities);
-    const head = text.slice(0, cut).trimEnd().replace(/[.,;:!?…\s]+$/u, '');
+    if (!isCut || !cut) return renderEntities(text, entities);
+    const head = text.slice(0, cut.at).trimEnd();
     return (
       <>
         {renderEntities(head, cutEntities(entities, head.length))}
-        {'… '}
+        {cut.ellipsis ? '… ' : ' '}
         <span
           className="text-entity-link feed-read-more"
           role="button"
@@ -402,7 +582,7 @@ const FeedPost = ({
             onExpand(post);
           }}
         >
-          Подробнее
+          {MORE}
         </span>
       </>
     );
@@ -413,7 +593,7 @@ const FeedPost = ({
       <span className="MessageMeta" dir="ltr">
         {Boolean(nativeInfo?.views ?? post.stats.views) && (
           <>
-            <i className="icon icon-eye" />
+            <i className="feed-eye" aria-hidden />
             <span className="message-views">{formatCount(nativeInfo?.views ?? post.stats.views)}</span>
           </>
         )}
@@ -467,13 +647,14 @@ const FeedPost = ({
           onOpenComments(post);
         }}
       >
-        {!faces.length && <i className="icon icon-comments feed-comments-icon" />}
+        {!faces.length && <i className="feed-comments-icon" aria-hidden />}
         {Boolean(faces.length) && (
           <div className="recent-repliers">
             {faces.map((f) => <FeedAvatar author={f} size={30} />)}
           </div>
         )}
-        <div className="label" dir="auto">{n ? commentsLabel(n) : 'Комментировать'}</div>
+        {/* Telegram's «Прокомментировать» (Conversation.MessageLeaveComment) under a post with no comments yet */}
+        <div className="label" dir="auto">{n ? commentsLabel(n) : 'Прокомментировать'}</div>
         <div className="CommentButton_right">
           <i className="icon icon-next CommentButton_icon-open" />
         </div>
@@ -483,10 +664,13 @@ const FeedPost = ({
 
   const visual = renderVisualMedia();
   const inline = renderInlineMedia();
+  const beside = renderBeside();
+  const strip = layout.kind === 'strip' ? renderStrip() : undefined;
   const textNodes = renderText();
-  const hasText = Boolean(textNodes) || Boolean(inline);
-  // No reactions: the views and the time end the text's last line, as Telegram's message meta (iOS 100032)
-  const metaInText = hasText && !pills.length;
+  const hasText = Boolean(textNodes) || Boolean(inline) || Boolean(beside);
+  // No reactions: the views and the time end the text's last line, as Telegram's message meta (iOS 100032), when the
+  // text is the last thing on the card; after a strip, a link or a poll they take their own line
+  const metaInText = Boolean(textNodes || beside) && !inline && !strip && !pills.length;
   const commentButton = renderCommentButton();
 
   return (
@@ -518,14 +702,19 @@ const FeedPost = ({
             {visual && <div className="feed-media">{visual}</div>}
             {hasText && (
               <div
-                className={buildClassName('text-content clearfix feed-text', metaInText && 'feed-text-meta')}
+                ref={textRef}
+                className={buildClassName(
+                  'text-content clearfix feed-text', metaInText && 'feed-text-meta', beside && 'feed-text-beside',
+                )}
                 dir="auto"
               >
+                {beside}
                 {textNodes}
                 {inline}
                 {metaInText && renderMeta()}
               </div>
             )}
+            {strip}
             {!metaInText && <div className="feed-footer">{renderReactions()}</div>}
           </div>
           {commentButton}

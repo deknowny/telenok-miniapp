@@ -30,6 +30,21 @@ html.theme-dark .TelenokFeed {
   --feed-capsule-edge: rgba(255, 255, 255, 0.04);
   --feed-compose: #3e88f7;
   --feed-hairline: var(--color-background-secondary);
+  // The context menu at night (measured on iOS): #2c2c31, the hairline #4c4c50, white titles
+  --feed-menu-background: #2c2c31;
+  --feed-menu-text: #fff;
+  --feed-menu-separator: #4c4c50;
+  --feed-menu-edge: rgba(255, 255, 255, 0.08);
+  --feed-menu-pressed: rgba(255, 255, 255, 0.08);
+  --feed-menu-destructive: #eb5545;
+  // The thread's input panel (measured): the panel #1a1a1a under a #3a3a3c hairline, the field #232323 edged
+  // #393939; the reader's own comment has no fill of its own at night (iOS draws it on the black)
+  --feed-composer-panel: #1a1a1a;
+  --feed-composer-hairline: #3a3a3c;
+  --feed-composer-field: #232323;
+  --feed-composer-field-edge: #393939;
+  --feed-composer-placeholder: #8c8c8c;
+  --feed-own-bubble: transparent;
 }
 
 // Telegram iOS's night theme keeps the day's name colours on the cards and in the comments
@@ -49,6 +64,8 @@ html.theme-dark .TelenokFeed.feed-miniapp {
   // Telegram's full-screen mode: the status bar, then its «Close» and «⌄ ⋯» buttons over the page.
   // `telegram-web-app.js` sets both insets on the root; they are 0 when the Mini App is not full screen.
   --feed-safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+  --feed-safe-bottom-device: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  --feed-safe-bottom: calc(var(--feed-safe-bottom-device) + var(--tg-content-safe-area-inset-bottom, 0px));
 
   @for $i from 7 through 25 {
     --color-peer-#{$i}: var(--color-peer-#{$i % 7});
@@ -81,6 +98,20 @@ html.theme-dark {
   --message-incoming-background: #ffffff;
   // The card's hairline over the comments bar (the bubble's polls separator)
   --feed-hairline: var(--color-borders);
+  // Telegram iOS's context menu (theme.contextMenu), day
+  --feed-menu-background: #f2f2f7;
+  --feed-menu-text: #000;
+  --feed-menu-separator: rgba(60, 60, 67, 0.2);
+  --feed-menu-edge: rgba(0, 0, 0, 0.06);
+  --feed-menu-pressed: rgba(0, 0, 0, 0.08);
+  --feed-menu-destructive: #ff3b30;
+  // The thread's input panel and the reader's own comment, day
+  --feed-composer-panel: #f7f7f7;
+  --feed-composer-hairline: rgba(60, 60, 67, 0.29);
+  --feed-composer-field: #fff;
+  --feed-composer-field-edge: #d9d9de;
+  --feed-composer-placeholder: #8e8e93;
+  --feed-own-bubble: var(--color-background-own, #e1ffc7);
 
   position: relative;
 
@@ -246,7 +277,7 @@ html.theme-dark {
     height: 2.75rem;
   }
 
-  &.feed-miniapp:has(.feed-switch) .feed-scroll {
+  &.feed-miniapp .feed-scroll {
     $zone: calc((3.25rem + var(--feed-safe-top)) * 1.5);
     $stops: ();
 
@@ -267,10 +298,36 @@ html.theme-dark {
     top: calc(3.75rem + var(--feed-safe-top));
   }
 
-  // A thread's or a page's title bar, below Telegram's buttons in full screen
+  // A thread's or a page's title, as the iOS thread's navigation title: 17 semibold in the middle of the row the
+  // feed's tabs take, no bar under it — the list fades under it as the feed's
   &.feed-miniapp .feed-header:not(:has(.feed-switch)) {
-    height: calc(var(--feed-header-height) + var(--feed-safe-top));
-    padding-top: var(--feed-safe-top);
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: 0;
+    left: 0;
+
+    justify-content: center;
+
+    height: auto;
+    padding: calc(0.3125rem + var(--feed-safe-top)) 1rem 0.1875rem;
+
+    background: transparent;
+
+    .feed-title {
+      flex: 0 1 auto;
+
+      height: 2.75rem;
+      margin: 0;
+
+      font-size: 1.0625rem;
+      line-height: 2.75rem;
+      text-align: center;
+    }
+  }
+
+  &.feed-miniapp:not(:has(.feed-switch)) .feed-list {
+    padding-top: calc(3.625rem + 4.67px + var(--feed-safe-top));
   }
 
   .feed-source {
@@ -784,10 +841,6 @@ html.theme-dark {
       .message-views {
         margin-right: 0.125rem;
       }
-
-      .icon-eye {
-        margin: 0 -0.0625rem 0.0625rem 0;
-      }
     }
   }
 
@@ -796,11 +849,356 @@ html.theme-dark {
     padding-top: 0;
   }
 
+  // iOS's «Подробнее»: the text's own font in the accent (Conversation.ReadMore), no weight of its own
   .feed-read-more {
     cursor: var(--custom-cursor, pointer);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-primary);
+    font-weight: normal;
+    color: var(--color-links);
     text-decoration: none;
+  }
+
+  // A picture beside the text (iOS's thumbnail, 72 + 16·v, and compact video): top right, 3 under the text's top,
+  // 8-point corners; the text keeps 10 from it and 2 under it (TextNodeCutout)
+  .feed-beside {
+    position: relative;
+    top: 3px;
+
+    float: right;
+
+    width: var(--feed-beside-w);
+    height: calc(var(--feed-beside-h) + 2px);
+    margin: 0 0 0 10px;
+
+    .feed-picture {
+      overflow: hidden;
+
+      width: 100%;
+      min-width: 0;
+      height: var(--feed-beside-h);
+      min-height: 0;
+      border-radius: 8px;
+    }
+  }
+
+  // The text keeps the picture's bottom: the card goes on under whichever ends lower
+  .feed-text-beside::after {
+    content: "";
+    clear: both;
+    display: block;
+  }
+
+  .feed-text-beside .feed-beside + * {
+    position: static;
+  }
+
+  // The chat's play button on a small video: 32 points, its dark circle
+  .feed-play-compact {
+    pointer-events: none;
+
+    position: absolute;
+    top: calc(50% - 1px - 16px);
+    left: calc(50% - 16px);
+
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+
+    background: rgba(0, 0, 0, 0.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12.5 9.6v12.8c0 .8.9 1.3 1.6.9l10.2-6.4c.6-.4.6-1.3 0-1.7L14.1 8.8c-.7-.5-1.6 0-1.6.8z' fill='%23fff'/%3E%3C/svg%3E") center / 100% no-repeat;
+  }
+
+  // An album as iOS's strip: four square tiles at most in the text column, 2 apart, the row's ends rounded 8,
+  // 8 under the text; «+N» 17 semibold on the last
+  .feed-strip {
+    display: flex;
+    gap: 2px;
+    padding: 0.5rem 0.6875rem 0;
+
+    .feed-text + & {
+      padding-top: 0.5rem;
+    }
+  }
+
+  .feed-strip-tile {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 calc((100% - 6px) / 4);
+
+    .feed-picture {
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    &:first-child {
+      border-top-left-radius: 8px;
+      border-bottom-left-radius: 8px;
+    }
+
+    &:last-child {
+      border-top-right-radius: 8px;
+      border-bottom-right-radius: 8px;
+    }
+  }
+
+  .feed-strip-more {
+    font-size: 1.0625rem;
+  }
+
+  // iOS's link preview (Telegram's MessageInlineBlockBackgroundView): the block in the channel's colour at 10 %,
+  // its 3-point stripe, 4-point corners; 6 under the text; site, title 14 semibold, the text 14 (3 lines)
+  .feed-link {
+    cursor: var(--custom-cursor, pointer);
+
+    position: relative;
+
+    overflow: hidden;
+
+    margin-top: 6px;
+    padding: 6px 8px 7px 10px;
+    border-radius: 4px;
+
+    font-size: 0.875rem;
+    line-height: 1.3365;
+    color: var(--color-text);
+    white-space: normal;
+
+    background: color-mix(in srgb, var(--accent-color) 10%, transparent);
+
+    &::before {
+      content: "";
+
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+
+      width: 3px;
+
+      background: var(--accent-color);
+    }
+  }
+
+  .feed-link-inline {
+    min-height: 67px;
+    padding-right: 70px;
+  }
+
+  .feed-link-thumb {
+    position: absolute !important;
+    top: 6px;
+    right: 6px;
+
+    width: 54px !important;
+    min-width: 0 !important;
+    height: 54px;
+    min-height: 0 !important;
+    border-radius: 4px;
+  }
+
+  .feed-link-site {
+    overflow: hidden;
+
+    font-weight: var(--font-weight-semibold);
+    color: var(--accent-color);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .feed-link-title {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .feed-link-text {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .feed-link-image {
+    margin-top: 6px;
+    border-radius: 6px;
+  }
+
+  // MARK: the long-press menu as Telegram iOS's (FeedMenu): measured on the iOS feed in the night theme
+
+  .feed-ios-menu {
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+  }
+
+  // A comment's menu: the thread blurred and darkened behind the lifted bubble
+  .feed-ios-menu-backdrop {
+    position: absolute;
+    inset: 0;
+
+    opacity: 0;
+    background: rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+
+    transition: opacity 200ms ease-out;
+  }
+
+  .feed-ios-menu-shown .feed-ios-menu-backdrop {
+    opacity: 1;
+  }
+
+  // The day theme: iOS's lighter dimming
+  html:not(.theme-dark) & .feed-ios-menu-backdrop {
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  .feed-ios-menu-lift {
+    pointer-events: none;
+    position: absolute;
+
+    .feed-menu-lifted {
+      margin: 0;
+    }
+  }
+
+  // A card taller than the room over the menu shows its top part, its bottom fading as Telegram cuts a message
+  .feed-ios-menu-lift-cut {
+    overflow: hidden;
+    border-radius: var(--border-radius-messages, 1rem);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  // A post's ❤ in a capsule over the lifted card
+  .feed-ios-menu-reactions {
+    position: absolute;
+
+    display: flex;
+    align-items: center;
+
+    height: 52px;
+    padding: 0 6px;
+    border-radius: 26px;
+
+    opacity: 0;
+    background: var(--feed-menu-background);
+    box-shadow: 0 0 0 0px var(--feed-menu-edge), 0 8px 32px rgba(0, 0, 0, 0.25);
+
+    transition: opacity 160ms ease-out;
+  }
+
+  .feed-ios-menu-shown .feed-ios-menu-reactions {
+    opacity: 1;
+  }
+
+  .feed-ios-menu-reaction {
+    cursor: var(--custom-cursor, pointer);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+
+    font-size: 28px;
+    line-height: 1;
+
+    &:active {
+      transform: scale(0.9);
+    }
+  }
+
+  .feed-ios-menu-reaction-chosen {
+    background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  }
+
+  .feed-ios-menu-panel {
+    position: absolute;
+    transform: scale(0.7);
+
+    min-width: 220px;
+    max-width: calc(100vw - 16px);
+    padding: 11px 0 9px;
+    border-radius: 30px;
+
+    color: var(--feed-menu-text);
+
+    opacity: 0;
+    background: var(--feed-menu-background);
+    box-shadow: 0 0 0 0px var(--feed-menu-edge), 0 8px 32px rgba(0, 0, 0, 0.25);
+
+    transition: transform 280ms cubic-bezier(0.25, 1.25, 0.5, 1), opacity 160ms ease-out;
+  }
+
+  .feed-ios-menu-shown .feed-ios-menu-panel {
+    transform: none;
+    opacity: 1;
+  }
+
+  .feed-ios-menu-row {
+    cursor: var(--custom-cursor, pointer);
+
+    display: flex;
+    align-items: center;
+
+    height: 42px;
+    padding: 0 20px 0 24px;
+
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    white-space: nowrap;
+
+    &:active {
+      background: var(--feed-menu-pressed);
+    }
+  }
+
+  .feed-menu-icon {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin-right: 13px;
+  }
+
+  .feed-ios-menu-destructive {
+    color: var(--feed-menu-destructive);
+  }
+
+  .feed-ios-menu-separator {
+    height: 1px;
+    margin: 8px 17px 11px 18px;
+    background: var(--feed-menu-separator);
+  }
+
+  // Telegram iOS's views eye (Chat/Message/ImpressionCount, 38 × 26 at @3x)
+  .feed-eye {
+    display: inline-block;
+    flex-shrink: 0;
+
+    width: 13px;
+    height: 9px;
+    margin-right: 3px;
+
+    background: currentColor;
+
+    mask: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACYAAAAaCAYAAADbhS54AAAC0ElEQVR4Ab1XA9BcQQz+apt392rbtt1BbXNY2+6otjuqbfOhtm3bTOpeN/tef30zOe8m+cJDSGBYyB0wMcJvYovfwnWSV/T6LT3fJtlPMt5/ABW/fEEkhDfSXkHMgIVmZMA+n4kvXoQMPE8OdDVOITHCA+w9KbrKykIkFp6RtEdYIaOF+OT1DBdW3nM4SfElYvO19rcmtqY1kRahQeoDSM+hEIx557cxJZWD0vW+IEpw/pEBg0keC2efGibKhix0B5GfGLgreL03jY10rjl5BAnpt/OEO94GHNT/P6McFKfDzwVvF+c4hejwDlDy9xPy7hOx3hZekMZENvLmkZAjDldmiCJgYbZw50fSV1tv1EH46EfXBO8+c3ghgPtVgYOIBgHpDyIBGfdQCOvrgIWiUIETmJTv0lTTGihgHEWAzi3l0HNBkOyh9wUE1gZq7r+Z8TCSIRhk8UhdmVOetFQmt4UbqorlykQQUjvI4dJ2Nv01KZhGTkTdIeMgcikYGKJpqOugAFeji3Gd/1Rw1K1zq2gm5es1Ch5AAQ/T40Xq40j004sxboapujUpn6th7KSQZw9dGNv213CmD87qDqg6tc9GFU1O9kcQqP/FdWOLGzcUY+SN6ImN0VCAPh/0T35SlZb9gqiKAqurZctGYwhK2mgoviE114CNPPR9d5KBAQcVIIDu2aAJ/TTIcMk3C31CuTZJTm9UN+egDk4GLJDWG861ECwEqaWFgD4/yLkHL2Dr6cBCaeEL2KgJj0h1ADl5TxPYssnopBAgMkcMjRW3AgszeBxBALPwbQRZeCk1YDIqNkKKgIlOmq30AynfzgaQtP72f8BGT/r9co1Bn/mPClctQgvjEDLKA967kMEXDQdlEGIIoQ3Y6EiXX5CVy+PJZ2N4yEPnPfcqcbg4lC4M7fU5aJLxAmIgIsEMUH8qwflFudWDnnvzXzR6rsyDGKHEV+i0eY9l4Be2AAAAAElFTkSuQmCC") center / 100% 100% no-repeat;
+  }
+
+  // In the status line: 1 before the number (with the line's 2-point gap), centred on its digits
+  .MessageMeta .feed-eye {
+    position: relative;
+    top: var(--feed-eye-shift, 0px);
+    align-self: center;
+    margin: 0 1px 0 0;
+  }
+
+  .MessageMeta .feed-eye + .message-views {
+    margin-inline-start: 0;
   }
 
   .feed-spoiler-shown {
@@ -877,12 +1275,6 @@ html.theme-dark {
     font-weight: var(--font-weight-semibold, 600);
   }
 
-  // The status line's eye (Chat/Message/ImpressionCount): 12.7 × 8.7, 3 before the number
-  .MessageMeta .icon-eye {
-    margin: 0 0.1875rem 0 0;
-    font-size: 0.875rem;
-  }
-
   // Telegram's comments footer of a channel post: a hairline, 40 high, the last commenters' 30-point faces 20 apart
   // from 13 in, «N комментариев» 17 regular in the accent, the arrow 33 from the right
   .feed-post .message-content .CommentButton {
@@ -927,14 +1319,18 @@ html.theme-dark {
       background: color-mix(in srgb, var(--color-text) 4%, transparent);
     }
 
+    // Telegram's comments icon (Chat/Message/BubbleComments, 24 points) 15 from the card's edge, the label 50 from it
     .feed-comments-icon {
       display: block;
+      flex-shrink: 0;
 
       width: 1.5rem;
-      margin: 0 0.5rem 0 0.125rem;
+      height: 1.5rem;
+      margin: 0 0.6875rem 0 0.125rem;
 
-      font-size: 1.5rem;
-      line-height: 2.5rem;
+      background: var(--color-links);
+
+      mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 width=%2224%22 height=%2224%22 fill=%22currentColor%22%3E%3Cpath d=%22M12.000 1.835C6.124 1.835 1.335 6.179 1.335 11.571C1.335 14.574 2.714 17.139 5.221 18.970C5.300 19.027 5.343 19.881 4.967 20.455C4.905 20.551 4.837 20.646 4.765 20.740L4.664 20.865C4.424 21.152 3.988 21.630 4.020 21.592C3.854 21.787 3.758 21.936 3.715 22.143C3.630 22.553 3.855 22.898 4.215 23.048C4.845 23.312 6.551 23.157 7.591 22.575C8.178 22.246 8.615 21.930 9.073 21.530L9.596 21.056L9.398 21.015C10.242 21.208 11.114 21.307 12.000 21.307C17.876 21.307 22.665 16.963 22.665 11.571C22.665 6.179 17.876 1.835 12.000 1.835ZM12.000 3.165C17.169 3.165 21.335 6.944 21.335 11.571C21.335 16.198 17.169 19.977 12.000 19.977C11.214 19.977 10.441 19.890 9.694 19.719C9.166 19.598 7.561 21.068 6.942 21.414L6.805 21.484C6.471 21.640 6.045 21.744 5.663 21.801L5.607 21.808L5.821 21.549C5.913 21.429 5.999 21.308 6.081 21.183C6.809 20.070 6.726 18.422 6.006 17.896C3.833 16.308 2.665 14.138 2.665 11.571C2.665 6.944 6.831 3.165 12.000 3.165Z%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     }
 
     .recent-repliers {
@@ -1397,18 +1793,20 @@ html.theme-dark {
     margin-top: 0.375rem;
   }
 
-  // Telegram's message input under the comments: the bar on the chat's background, a rounded field
-  // 36 high, the round blue send button once there is text
+  // Telegram's chat input panel at the bottom of the thread (iOS, measured at night): a hairline, the panel in the
+  // bar colour, a 37-point field 6 under the hairline and 8 from the sides, fully rounded, 26 above the screen's
+  // end with the home indicator
   .feed-composer {
-    position: sticky;
-    z-index: 2;
+    position: fixed;
+    z-index: 4;
+    right: 0;
     bottom: 0;
+    left: 0;
 
-    margin-top: 0.75rem;
-    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-borders);
+    padding: 6px 8px max(8px, calc(var(--feed-safe-bottom, 0px) - 8px));
+    border-top: 0px solid var(--feed-composer-hairline);
 
-    background: var(--color-background);
+    background: var(--feed-composer-panel);
   }
 
   .feed-composer-row {
@@ -1422,23 +1820,98 @@ html.theme-dark {
 
     flex: 1;
 
-    min-height: 2.25rem;
+    min-height: 37px;
     max-height: 8rem;
-    padding: 0.4375rem 0.875rem;
-    border: 1px solid var(--color-borders);
-    border-radius: 1.125rem;
+    padding: 7px 13px 8px;
+    border: 0px solid var(--feed-composer-field-edge);
+    border-radius: 19px;
 
     font: inherit;
-    font-size: 1rem;
-    line-height: 1.3125rem;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
     color: var(--color-text);
 
-    background: var(--color-background-secondary, var(--color-background));
+    background: var(--feed-composer-field);
     outline: none;
 
     &::placeholder {
-      color: var(--color-text-secondary);
+      color: var(--feed-composer-placeholder);
     }
+  }
+
+  // Room under the thread for the input panel
+  .feed-comments:has(.feed-composer) {
+    padding-bottom: calc(51px + max(8px, calc(var(--feed-safe-bottom, 0px) - 8px)));
+  }
+
+  // The reader's own comment: an outgoing message on the right, no face, no name, the read checks after the time;
+  // the branch line runs on to it
+  .feed-comment.feed-comment-out {
+    padding-right: 0.5rem;
+
+    .Message.feed-comment-message {
+      flex: 0 1 auto;
+    }
+
+    .message-content {
+      border-bottom-right-radius: 0;
+      border-bottom-left-radius: var(--border-bottom-left-radius, 1rem);
+      background: var(--feed-own-bubble);
+
+      &::after {
+        right: -0.5rem;
+        left: auto;
+        transform: scaleX(-1);
+        background: var(--feed-own-bubble);
+      }
+    }
+  }
+
+  .feed-out-reach {
+    flex: 1;
+    align-self: flex-end;
+
+    min-width: 0.5rem;
+    height: calc(var(--feed-turn) + 1px);
+    margin-right: 0.4375rem;
+    border-top: 2px solid var(--feed-line);
+  }
+
+  // The time's room at the end of a comment's text (Telegram's trailing status): invisible, the time itself in the
+  // text's bottom right corner
+  .feed-comment-text {
+    position: relative;
+
+    > .MessageMeta {
+      position: absolute;
+      top: auto;
+      right: -0.375rem;
+      bottom: -0.375rem !important;
+
+      margin: 0;
+    }
+  }
+
+  .feed-meta-spacer {
+    pointer-events: none;
+
+    display: inline-flex;
+    align-items: center;
+
+    height: 1px;
+    margin-left: 0.4375rem;
+    padding: 0 0.25rem;
+
+    font-size: 0.75rem;
+    white-space: nowrap;
+
+    visibility: hidden;
+  }
+
+  .feed-comment-checks {
+    flex-shrink: 0;
+    margin-left: 3px;
+    color: var(--color-text-meta);
   }
 
   .feed-composer-send {

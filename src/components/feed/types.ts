@@ -130,7 +130,7 @@ export interface FeedPost {
   liked?: boolean;
   reaction_counts?: Record<string, number>;
   top_commenters?: CommentAuthor[];
-  /** Always `visible`: the author's own post reads as published whatever moderation decided. */
+  /** Always `visible`: the author's own post reads as published whatever moderation decided (OD-331). */
   status?: 'visible' | 'pending' | 'review' | 'hidden';
   own?: boolean;
   moderation_note?: string;
