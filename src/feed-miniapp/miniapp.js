@@ -2,7 +2,9 @@ const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 if (isAppleMobile) {
-  document.querySelectorAll('[data-ios]').forEach((link) => { link.hidden = false; });
+  document.querySelectorAll('[data-ios]').forEach((link) => {
+    link.hidden = false;
+  });
   document.querySelector('[data-soon]').hidden = true;
 }
 
@@ -12,7 +14,9 @@ if (launch.has('tgWebAppVersion')) {
   script.src = 'https://telegram.org/js/telegram-web-app.js';
   script.addEventListener('load', () => {
     const app = window.Telegram.WebApp;
-    const syncTheme = () => { document.documentElement.dataset.theme = app.colorScheme; };
+    const syncTheme = () => {
+      document.documentElement.dataset.theme = app.colorScheme;
+    };
     syncTheme();
     app.onEvent('themeChanged', syncTheme);
     app.ready();
