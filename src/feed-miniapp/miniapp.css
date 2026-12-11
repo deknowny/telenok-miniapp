@@ -50,7 +50,7 @@ body {
 }
 main {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-auto-rows: auto;
   gap: 8px;
   gap: clamp(8px, 1.5dvh, 15px);
@@ -89,33 +89,37 @@ h1, p, figure { margin: 0; }
 }
 .switcher button[aria-pressed="true"] { border-color: var(--line); background: var(--page); }
 :where(button, a):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.showcase { display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; min-height: 0; }
 .showcase figure {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 6px;
-  height: 100%;
+  gap: 8px;
+  width: 100%;
+  height: min(100%, 460px);
+  min-height: 0;
 }
 .screen {
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: end;
   min-height: 0;
 }
 .screen img {
   display: block;
   width: auto;
-  height: min(100%, 615px);
-  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  max-width: min(100%, 372px);
   object-fit: contain;
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 18px;
 }
 figcaption {
   width: min(100%, 34ch);
   min-height: 2.7em;
   margin-inline: auto;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--ink);
+  font-size: 15px;
 }
 .download {
   display: grid;
