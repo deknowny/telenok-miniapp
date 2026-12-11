@@ -14,39 +14,40 @@
 </head>
 <body>
   <main>
-    <section class="hero" aria-labelledby="headline">
-      <div class="copy">
-        <p class="brand">
-          <img src="./telenok.png" width="46" height="46" alt="">
-          <span><strong>Телёнок</strong><small>Мессенджер</small></span>
-        </p>
-        <h1 id="headline">Сообщения<br>без интернета</h1>
-        <p class="lead">Включите «Связь без интернета». Телёнок сможет передавать сообщения по Bluetooth и Wi‑Fi через телефоны рядом, где он открыт.</p>
-        <a class="download" href="https://apps.apple.com/app/id6834926316">Скачать в App Store</a>
-        <p class="availability" hidden>Версия для Android скоро</p>
+    <header>
+      <div class="brand">
+        <img src="./telenok.png" width="46" height="46" alt="">
+        <h1>Телёнок</h1>
       </div>
-      <figure class="screen">
-        <img src="./offline.webp" width="660" height="1434" alt="Экран «Связь без интернета» с кнопкой «Включить»">
+      <p class="intro">Мессенджер с перепиской без интернета</p>
+    </header>
+    <div class="switcher" role="group" aria-label="Возможности Телёнка">
+      <button type="button" aria-controls="offline" aria-pressed="true">Без сети</button>
+      <button type="button" aria-controls="calls" aria-pressed="false">Звонки</button>
+      <button type="button" aria-controls="account" aria-pressed="false">Вход</button>
+    </div>
+    <div class="showcase" aria-live="polite">
+      <figure id="offline">
+        <div class="screen">
+          <img src="./offline.webp" width="660" height="1434" alt="Режим «Связь без интернета» в Телёнке">
+        </div>
+        <figcaption>Сообщения передаются через телефоны рядом, где открыт Телёнок.</figcaption>
       </figure>
-    </section>
-    <section class="feature" aria-labelledby="calls">
-      <div class="copy">
-        <h2 id="calls">Постквантовая<br>защита звонков</h2>
-        <p>Звонки между двумя Телёнками защищены постквантовым шифрованием, если у обоих iOS&nbsp;26 или новее.</p>
-      </div>
-      <figure class="screen">
-        <img src="./call.webp" width="603" height="1311" loading="lazy" alt="Звонок в Телёнке с отметкой PQ рядом с ключом шифрования">
+      <figure id="calls" hidden>
+        <div class="screen">
+          <img src="./call.webp" width="603" height="1311" alt="Звонок в Телёнке с отметкой PQ рядом с ключом шифрования">
+        </div>
+        <figcaption>Постквантовая защита звонков между Телёнками на iOS&nbsp;26+.</figcaption>
       </figure>
-    </section>
-    <section class="feature" aria-labelledby="account">
-      <div class="copy">
-        <h2 id="account">Вход с аккаунтом Telegram</h2>
-        <p>Войдите с аккаунтом Telegram, чтобы открыть свои чаты, группы и каналы в Телёнке.</p>
-      </div>
-      <figure class="screen">
-        <img src="./sign-in.webp" width="603" height="1311" loading="lazy" alt="Экран входа по номеру телефона в приложении Телёнок">
+      <figure id="account" hidden>
+        <div class="screen">
+          <img src="./sign-in.webp" width="603" height="1311" alt="Экран входа по номеру телефона в Телёнке">
+        </div>
+        <figcaption>Войдите с аккаунтом Telegram, чтобы открыть свои чаты.</figcaption>
       </figure>
-    </section>
+    </div>
+    <a class="download" href="https://apps.apple.com/app/id6834926316">Скачать в App Store</a>
+    <p class="availability" hidden>Версия для Android скоро</p>
   </main>
 </body>
 </html>

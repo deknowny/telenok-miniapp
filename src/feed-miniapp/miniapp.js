@@ -1,3 +1,16 @@
+const switches = [...document.querySelectorAll('.switcher button')];
+const panels = switches.map((control) => document.getElementById(control.getAttribute('aria-controls')));
+
+switches.forEach((control, selected) => {
+  control.addEventListener('click', () => {
+    switches.forEach((item, index) => {
+      const active = selected === index;
+      item.setAttribute('aria-pressed', String(active));
+      panels[index].hidden = !active;
+    });
+  });
+});
+
 const download = document.querySelector('.download');
 const availability = document.querySelector('.availability');
 const launch = new URLSearchParams(location.hash.slice(1));
@@ -47,6 +60,14 @@ if (launch.has('tgWebAppVersion')) {
     }
 
     app.ready();
+    if (app.isVersionAtLeast('8.0')) {
+      app.onEvent('fullscreenFailed', () => {
+        if (!app.isFullscreen) app.expand();
+      });
+      if (!app.isFullscreen) app.requestFullscreen();
+    } else {
+      app.expand();
+    }
   });
   document.head.append(script);
 }
