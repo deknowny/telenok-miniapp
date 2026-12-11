@@ -1,15 +1,43 @@
-const switches = [...document.querySelectorAll('.switcher button')];
+const main = document.querySelector('main');
+const switches = [...document.querySelectorAll('.story')];
 const panels = switches.map((control) => document.getElementById(control.getAttribute('aria-controls')));
+const playback = document.querySelector('.story-toggle');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let selected = 0;
+let isPaused = reducedMotion.matches;
 
-switches.forEach((control, selected) => {
-  control.addEventListener('click', () => {
-    switches.forEach((item, index) => {
-      const active = selected === index;
-      item.setAttribute('aria-pressed', String(active));
-      panels[index].hidden = !active;
-    });
+function syncPlayback() {
+  main.dataset.paused = String(isPaused || document.hidden);
+  playback.setAttribute('aria-label', isPaused ? 'Продолжить показ' : 'Приостановить показ');
+}
+
+function selectStory(next) {
+  selected = next;
+  switches.forEach((control, index) => {
+    const active = selected === index;
+    control.setAttribute('aria-pressed', String(active));
+    control.dataset.seen = String(index < selected);
+    panels[index].hidden = !active;
+  });
+}
+
+switches.forEach((control, index) => {
+  control.addEventListener('click', () => selectStory(index));
+  control.querySelector('.progress').addEventListener('animationend', () => {
+    if (selected === index) selectStory((index + 1) % switches.length);
   });
 });
+
+playback.addEventListener('click', () => {
+  isPaused = !isPaused;
+  syncPlayback();
+});
+reducedMotion.addEventListener('change', (event) => {
+  isPaused = event.matches;
+  syncPlayback();
+});
+document.addEventListener('visibilitychange', syncPlayback);
+syncPlayback();
 
 const download = document.querySelector('.download');
 const availability = document.querySelector('.availability');
