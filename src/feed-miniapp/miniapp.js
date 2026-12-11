@@ -1,3 +1,5 @@
+import telegramSdkUrl from './telegram-web-app.js?url&no-inline';
+
 const download = document.querySelector('.download');
 const availability = document.querySelector('.availability');
 const launch = new URLSearchParams(location.hash.slice(1));
@@ -13,7 +15,7 @@ if (isAndroid) {
 
 if (launch.has('tgWebAppVersion')) {
   const script = document.createElement('script');
-  script.src = 'https://telegram.org/js/telegram-web-app.js';
+  script.src = telegramSdkUrl;
   script.addEventListener('load', () => {
     const app = window.Telegram?.WebApp;
     if (!app) return;
