@@ -4,71 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1e1b18" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fff3d9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#231510" media="(prefers-color-scheme: dark)">
   <title>Телёнок — мессенджер</title>
-  <meta name="description" content="Переписка без интернета через телефоны рядом, постквантовая защита звонков и вход с аккаунтом Telegram.">
+  <meta name="description" content="Пишите без интернета через телефоны рядом. Постквантовая защита звонков и вход с аккаунтом Telegram.">
   <link rel="icon" href="./telenok.png">
   <link rel="stylesheet" href="./miniapp.css">
   <script type="module" src="./miniapp.js"></script>
 </head>
 <body>
-  <main data-paused="true">
-    <header>
+  <main>
+    <header class="intro">
       <div class="brand">
-        <img src="./telenok.png" width="46" height="46" alt="">
-        <h1>Телёнок</h1>
+        <img src="./telenok.png" width="34" height="34" alt="">
+        <span>Телёнок</span>
       </div>
-      <p class="intro">Пишите даже без интернета</p>
+      <h1>Пишите даже<br>без интернета</h1>
+      <p class="summary">Мессенджер передаёт сообщения через iPhone рядом, где тоже открыт Телёнок.</p>
     </header>
-    <div class="showcase">
-      <figure id="offline" class="offline">
-        <div class="relay" aria-hidden="true">
-          <div class="relay-line"></div>
-          <div class="relay-node">
-            <div class="phone"><svg class="signal signal-off" viewBox="0 0 24 24" fill="none">
-              <g id="wifi">
-                <path d="M2.5 8a15 15 0 0 1 19 0M5.5 11.6a10.4 10.4 0 0 1 13 0M8.6 15a5.5 5.5 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                <circle cx="12" cy="18.7" r="1.2" fill="currentColor"/>
-              </g>
-              <path class="signal-cut" d="M3 3l18 18" stroke-width="4" stroke-linecap="round"/>
-              <path d="M3 3l18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg></div>
-            <span>Нет сети</span>
-          </div>
-          <div class="relay-node">
-            <div class="phone"><img src="./telenok.png" width="36" height="36" alt=""></div>
-            <span>Телёнок рядом</span>
-          </div>
-          <div class="relay-node">
-            <div class="phone"><svg class="signal" viewBox="0 0 24 24" fill="none"><use href="#wifi"/></svg></div>
-            <span>Есть сеть</span>
-          </div>
-          <div class="packet-path"><span class="packet"></span></div>
-        </div>
-        <figcaption class="sr-only">Телёнок передаёт сообщение по Bluetooth или Wi-Fi через телефоны рядом с открытым приложением до телефона с интернетом.</figcaption>
-      </figure>
-      <figure id="calls" hidden>
-        <div class="screen">
-          <img src="./call.webp" width="603" height="755" alt="Звонок в Телёнке с отметкой PQ рядом с ключом шифрования">
-        </div>
-        <figcaption>Постквантовая защита звонков между Телёнками на iOS&nbsp;26+.</figcaption>
-      </figure>
-      <figure id="account" hidden>
-        <div class="screen">
-          <img src="./sign-in.webp" width="603" height="750" alt="Экран входа по номеру телефона в Телёнке">
-        </div>
-        <figcaption>Войдите с аккаунтом Telegram, чтобы открыть свои чаты.</figcaption>
-      </figure>
+    <figure class="showcase" aria-describedby="photo-credit">
+      <img class="preview preview-chat" src="./chat-iphone.webp" width="600" height="1234" alt="Переписка в Телёнке. Сообщение доставлено через телефон рядом.">
+      <img class="preview preview-call" src="./call-iphone.webp" width="600" height="1234" alt="Звонок в Телёнке с отметкой PQ у ключа шифрования.">
+      <figcaption class="visually-hidden" id="photo-credit">Фото iPhone от <a href="https://commons.wikimedia.org/wiki/File:IPhone_15.JPG" tabindex="-1">IPHONE 15</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" tabindex="-1">CC BY-SA 4.0</a>. Фото вырезано, на дисплее показаны снимки приложения.</figcaption>
+    </figure>
+    <div class="details">
+      <ul class="facts" aria-label="Возможности Телёнка">
+        <li>Постквантовые звонки <small>между Телёнками · iOS&nbsp;26+</small></li>
+        <li>Вход в Телёнок <small>с аккаунтом Telegram</small></li>
+      </ul>
+      <a class="download" href="https://apps.apple.com/app/id6834926316">Скачать в App Store</a>
+      <p class="availability" hidden>Версия для Android скоро</p>
     </div>
-    <div class="switcher" role="group" aria-label="Возможности Телёнка">
-      <button class="story" type="button" aria-controls="offline" aria-pressed="true"><span class="progress"></span>Без сети</button>
-      <button class="story" type="button" aria-controls="calls" aria-pressed="false"><span class="progress"></span>Звонки</button>
-      <button class="story" type="button" aria-controls="account" aria-pressed="false"><span class="progress"></span>Вход</button>
-      <button class="story-toggle" type="button" aria-label="Приостановить показ"></button>
-    </div>
-    <a class="download" href="https://apps.apple.com/app/id6834926316">Скачать в App Store</a>
-    <p class="availability" hidden>Версия для Android скоро</p>
   </main>
 </body>
 </html>
