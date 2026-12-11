@@ -26,7 +26,14 @@
         <div class="relay" aria-hidden="true">
           <div class="relay-line"></div>
           <div class="relay-node">
-            <div class="phone"><span class="signal signal-off"></span></div>
+            <div class="phone"><svg class="signal signal-off" viewBox="0 0 24 24" fill="none">
+              <g id="wifi">
+                <path d="M2.5 8a15 15 0 0 1 19 0M5.5 11.6a10.4 10.4 0 0 1 13 0M8.6 15a5.5 5.5 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="12" cy="18.7" r="1.2" fill="currentColor"/>
+              </g>
+              <path class="signal-cut" d="M3 3l18 18" stroke-width="4" stroke-linecap="round"/>
+              <path d="M3 3l18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg></div>
             <span>Нет сети</span>
           </div>
           <div class="relay-node">
@@ -34,7 +41,7 @@
             <span>Телёнок рядом</span>
           </div>
           <div class="relay-node">
-            <div class="phone"><span class="signal"></span></div>
+            <div class="phone"><svg class="signal" viewBox="0 0 24 24" fill="none"><use href="#wifi"/></svg></div>
             <span>Есть сеть</span>
           </div>
           <div class="packet-path"><span class="packet"></span></div>
