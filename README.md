@@ -1,13 +1,11 @@
 # Телёнок Mini App
 
-The source of the Телёнок feed Mini App ([@telenokapp](https://t.me/telenokapp)). It is built on
-the components of [Telegram Web A](https://github.com/Ajaxy/telegram-tt) and is published under
-the same license, GPL-3.0-or-later (see `LICENSE`).
-
-The repository holds only the files the Mini App is built from: the feed (`src/components/feed`),
-its entry (`src/feed-miniapp`) and the Web A parts they use.
+Source code for [app.telenok.me](https://app.telenok.me/), the Mini App of [@telenokapp](https://t.me/telenokapp).
+The page introduces the messenger and links to the iOS app. The source is available under GPL-3.0-or-later.
 
 ```sh
-npm install
-npm run build   # → dist-feed/: index.html and app/
+npm ci
+npm run build
 ```
+
+The build produces `dist-feed/index.html` and the hashed assets in `dist-feed/app/`.
