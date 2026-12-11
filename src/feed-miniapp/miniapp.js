@@ -58,3 +58,17 @@ if (launch.has('tgWebAppVersion')) {
   });
   document.head.append(script);
 }
+
+const visualViewport = window.visualViewport;
+if (visualViewport) {
+  const syncVisualHeight = () => {
+    if (visualViewport.scale === 1) {
+      document.documentElement.style.setProperty('--visual-height', `${visualViewport.height}px`);
+    } else {
+      document.documentElement.style.removeProperty('--visual-height');
+    }
+  };
+
+  visualViewport.addEventListener('resize', syncVisualHeight);
+  syncVisualHeight();
+}

@@ -45,33 +45,54 @@ body {
   font: 16px/1.4 system-ui, sans-serif;
 }
 main {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  justify-items: center;
-  gap: clamp(14px, 3dvh, 30px);
-  min-width: 0;
-  height: min(100vh, var(--tg-viewport-height, 100vh));
-  height: min(100dvh, var(--tg-viewport-height, 100dvh));
-  padding-top: calc(clamp(12px, 2.4dvh, 24px) + max(env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
-  padding-bottom: calc(16px + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
-  padding-left: calc(20px + max(env(safe-area-inset-left), var(--tg-safe-area-inset-left, 0px)) + var(--tg-content-safe-area-inset-left, 0px));
-  padding-right: calc(20px + max(env(safe-area-inset-right), var(--tg-safe-area-inset-right, 0px)) + var(--tg-content-safe-area-inset-right, 0px));
+  --viewport-height: 100vh;
+  --gutter: clamp(12px, 4vw, 36px);
+  --vertical-gutter: clamp(8px, 1.8dvh, 24px);
+  height: min(var(--viewport-height), var(--tg-viewport-height, var(--viewport-height)), var(--visual-height, var(--viewport-height)));
+  padding-top: calc(var(--vertical-gutter) + max(env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--vertical-gutter) + max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--gutter) + max(env(safe-area-inset-left), var(--tg-safe-area-inset-left, 0px)) + var(--tg-content-safe-area-inset-left, 0px));
+  padding-right: calc(var(--gutter) + max(env(safe-area-inset-right), var(--tg-safe-area-inset-right, 0px)) + var(--tg-content-safe-area-inset-right, 0px));
   background: linear-gradient(168deg, var(--page) 37%, var(--wash));
 }
+@supports (height: 100dvh) {
+  main { --viewport-height: 100dvh; }
+}
+.viewport {
+  display: grid;
+  align-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  container: viewport / size;
+}
+.layout {
+  display: grid;
+  grid-template-areas: "intro" "showcase" "action";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: clamp(8px, 3cqh, 26px);
+  width: min(100%, 980px);
+  height: min(100%, 790px);
+  margin-inline: auto;
+}
 h1, p, figure { margin: 0; }
-.intro { text-align: center; }
+.intro { grid-area: intro; align-self: end; text-align: center; }
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 17px;
+  gap: 8px;
+  font-size: clamp(13px, 3cqh, 17px);
   font-weight: 680;
   letter-spacing: -.025em;
 }
-.brand img { border-radius: 25%; }
+.brand img {
+  width: clamp(24px, 5cqh, 34px);
+  height: auto;
+  border-radius: 25%;
+}
 h1 {
-  margin-top: clamp(13px, 2.4dvh, 24px);
-  font-size: clamp(28px, 8.5vw, 52px);
+  margin-top: clamp(8px, 2.8cqh, 22px);
+  font-size: clamp(23px, min(9.2cqw, 6.3cqh), 47px);
   line-height: 1.08;
   letter-spacing: -.044em;
   font-weight: 690;
@@ -79,39 +100,41 @@ h1 {
 }
 .summary {
   max-width: 29ch;
-  margin: 12px auto 0;
+  margin: clamp(7px, 1.7cqh, 12px) auto 0;
   color: var(--muted);
-  font-size: clamp(15px, 4.2vw, 19px);
+  font-size: clamp(13px, min(4.5cqw, 3.3cqh), 19px);
   text-wrap: balance;
 }
 .showcase {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: min(100%, 430px);
+  grid-area: showcase;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 100%;
   min-height: 0;
+  container: showcase / size;
 }
 .preview {
+  height: min(100cqh, 100cqw * 1234 / 600, 510px);
   width: auto;
-  height: auto;
-  min-width: 0;
-  max-width: 100%;
-  max-height: min(100%, 434px);
-  object-fit: contain;
-  filter: drop-shadow(0 14px 18px var(--shadow));
+  aspect-ratio: 600 / 1234;
+  filter: drop-shadow(0 10px 14px var(--shadow));
 }
 .preview-light { display: var(--light-screen); }
 .preview-dark { display: var(--dark-screen); }
+.download, .availability { grid-area: action; align-self: start; }
 .download {
   display: grid;
   place-items: center;
   width: min(100%, 370px);
-  min-height: 48px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 14px;
   background: var(--button);
   color: var(--button-text);
+  font-size: clamp(13px, 4cqw, 16px);
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
 }
 .download:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
@@ -120,34 +143,28 @@ h1 {
   position: absolute;
   width: 1px;
   height: 1px;
-  padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (max-height: 640px) {
-  main { gap: 12px; }
-  .brand img { width: 28px; height: 28px; }
-  h1 { margin-top: 12px; font-size: clamp(26px, 8vw, 39px); }
-  .summary { margin-top: 9px; }
-}
-@media (min-width: 700px) and (min-height: 430px) {
-  main {
-    grid-template-columns: minmax(0, 545px) minmax(0, 370px);
-    grid-template-rows: 1fr auto auto 1fr;
-    justify-content: center;
-    column-gap: clamp(24px, 6vw, 96px);
+@container viewport ((min-width: 660px) and (min-aspect-ratio: 6 / 5)) or ((min-width: 280px) and (max-height: 365px)) {
+  .layout {
+    grid-template-areas: ". showcase" "intro showcase" "action showcase" ". showcase";
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(14px, 5cqw, 64px);
   }
   .intro, .download, .availability { justify-self: start; text-align: left; }
-  .intro { grid-area: 2 / 1; }
-  h1 { font-size: clamp(32px, 3.55vw, 52px); }
   .summary { margin-inline: 0; text-wrap: pretty; }
-  .showcase { grid-area: 1 / 2 / -1; width: 100%; }
-  .preview { max-height: min(100%, 580px); }
-  .download, .availability { grid-area: 3 / 1; }
+  h1 { font-size: clamp(20px, min(5.5cqw, 10cqh), 52px); }
   .download { max-width: 280px; }
+  .preview { height: min(100cqh, 100cqw * 1234 / 600, 575px); }
 }
-@media (max-height: 360px) {
-  main { height: auto; min-height: 100dvh; }
-  .showcase { height: 200px; }
+@container viewport (max-height: 365px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 30%); row-gap: 5px; }
+  .brand img { width: 22px; }
+  h1 { margin-top: 6px; font-size: clamp(17px, min(6.6cqw, 10cqh), 29px); }
+  .summary { margin-top: 6px; font-size: clamp(12px, 5cqh, 15px); }
+  .preview { height: min(100cqh, 100cqw * 1234 / 600, 320px); }
 }
