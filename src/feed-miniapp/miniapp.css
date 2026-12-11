@@ -1,27 +1,47 @@
 :root {
   color-scheme: light;
-  --page: #f6f1e7;
-  --ink: #251e18;
-  --muted: #68594c;
-  --line: #bfb0a1;
+  --page: var(--fallback-page);
+  --ink: var(--fallback-ink);
+  --muted: var(--fallback-muted);
+  --line: var(--fallback-line);
+  --fallback-page: #f6f1e7;
+  --fallback-ink: #251e18;
+  --fallback-muted: #68594c;
+  --fallback-line: #bfb0a1;
   --accent: #ffcb62;
+  --accent-hover: #ffd780;
   --button-text: #241a0b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --page: #1e1b18;
-    --ink: #fff3e4;
-    --muted: #cabbab;
-    --line: #716459;
+    --fallback-page: #1e1b18;
+    --fallback-ink: #fff3e4;
+    --fallback-muted: #cabbab;
+    --fallback-line: #716459;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #1e1b18;
-  --ink: #fff3e4;
-  --muted: #cabbab;
-  --line: #716459;
+  --fallback-page: #1e1b18;
+  --fallback-ink: #fff3e4;
+  --fallback-muted: #cabbab;
+  --fallback-line: #716459;
+}
+:root[data-theme] {
+  --page: var(--tg-theme-bg-color, var(--fallback-page));
+  --ink: var(--tg-theme-text-color, var(--fallback-ink));
+  --muted: var(--tg-theme-hint-color, var(--fallback-muted));
+  --line: var(--tg-theme-section-separator-color, var(--tg-theme-secondary-bg-color, var(--fallback-line)));
+  --accent: var(--tg-theme-button-color, #ffcb62);
+  --accent-hover: var(--accent);
+  --button-text: var(--tg-theme-button-text-color, #241a0b);
+}
+:root[data-theme] :is(.secondary, .availability) {
+  background: var(--tg-theme-secondary-bg-color, transparent);
+}
+:root[data-theme] :is(.secondary, footer a) {
+  color: var(--tg-theme-link-color, inherit);
 }
 * { box-sizing: border-box; }
 body {
@@ -64,7 +84,7 @@ p { margin: 0; }
 }
 .action[hidden], .availability[hidden] { display: none; }
 .primary { border-color: var(--accent); background: var(--accent); color: var(--button-text); }
-.primary:hover { background: #ffd780; }
+.primary:hover { background: var(--accent-hover); }
 .secondary:hover { border-color: var(--ink); }
 .availability { color: var(--muted); font-weight: 500; }
 footer { margin-top: 18px; color: var(--muted); font-size: 14px; }

@@ -16,6 +16,12 @@ if (launch.has('tgWebAppVersion')) {
     const app = window.Telegram.WebApp;
     const syncTheme = () => {
       document.documentElement.dataset.theme = app.colorScheme;
+
+      if (app.isVersionAtLeast('6.1')) {
+        const { header_bg_color: headerColor } = app.themeParams;
+        app.setHeaderColor(app.isVersionAtLeast('6.9') && headerColor ? headerColor : 'bg_color');
+        app.setBackgroundColor('bg_color');
+      }
     };
     syncTheme();
     app.onEvent('themeChanged', syncTheme);
