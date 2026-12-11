@@ -4,12 +4,10 @@
   --fallback-ink: #251e18;
   --fallback-muted: #68594c;
   --fallback-line: #cbbeb0;
-  --fallback-panel: #e9e1d3;
   --page: var(--fallback-page);
   --ink: var(--fallback-ink);
   --muted: var(--fallback-muted);
   --line: var(--fallback-line);
-  --panel: var(--fallback-panel);
   --accent: #ffcb62;
   --button-text: #241a0b;
 }
@@ -20,7 +18,6 @@
     --fallback-ink: #fff3e4;
     --fallback-muted: #cabbab;
     --fallback-line: #716459;
-    --fallback-panel: #2e2822;
   }
 }
 :root[data-theme="dark"] {
@@ -29,14 +26,12 @@
   --fallback-ink: #fff3e4;
   --fallback-muted: #cabbab;
   --fallback-line: #716459;
-  --fallback-panel: #2e2822;
 }
 :root[data-theme] {
   --page: var(--tg-theme-bg-color, var(--fallback-page));
   --ink: var(--tg-theme-text-color, var(--fallback-ink));
   --muted: var(--tg-theme-hint-color, var(--fallback-muted));
   --line: var(--tg-theme-section-separator-color, var(--tg-theme-secondary-bg-color, var(--fallback-line)));
-  --panel: var(--tg-theme-secondary-bg-color, var(--fallback-panel));
   --accent: var(--tg-theme-button-color, #ffcb62);
   --button-text: var(--tg-theme-button-text-color, #241a0b);
 }
@@ -79,18 +74,13 @@ h2 { font-size: clamp(29px, 7.8vw, 40px); }
 .download[hidden] { display: none; }
 .download:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .availability { font-size: 14px; }
-.screen {
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  border-radius: 22px;
-  background: var(--panel);
-}
 .screen img {
   display: block;
-  width: min(100%, 300px);
+  width: min(100%, 280px);
   height: auto;
-  border-radius: 17px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 25px;
 }
 .feature {
   margin-top: 27px;
@@ -107,5 +97,4 @@ h2 { font-size: clamp(29px, 7.8vw, 40px); }
     gap: clamp(36px, 6vw, 88px);
   }
   .hero .lead { font-size: 20px; }
-  .screen { padding: 24px; }
 }
