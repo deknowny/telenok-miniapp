@@ -40,6 +40,7 @@
 :root[data-theme] :is(.secondary, .availability) {
   background: var(--tg-theme-secondary-bg-color, transparent);
 }
+:root[data-theme] .secondary { border-color: transparent; }
 :root[data-theme] :is(.secondary, footer a) {
   color: var(--tg-theme-link-color, inherit);
 }
