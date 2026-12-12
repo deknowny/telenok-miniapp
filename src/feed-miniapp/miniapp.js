@@ -1,3 +1,4 @@
+import { invitation } from './invitation.js';
 import telegramSdkUrl from './telegram-web-app.js?url&no-inline';
 
 const download = document.querySelector('.download');
@@ -20,6 +21,8 @@ if (launch.has('tgWebAppVersion')) {
     const app = window.Telegram?.WebApp;
     if (!app) return;
 
+    const trackDownload = invitation(app);
+    download.addEventListener('click', trackDownload);
     const root = document.documentElement;
     const syncTheme = () => {
       root.dataset.theme = app.colorScheme;
@@ -34,7 +37,10 @@ if (launch.has('tgWebAppVersion')) {
     app.onEvent('themeChanged', syncTheme);
 
     if (isAppleMobile && !isAndroid && app.isVersionAtLeast('6.1') && app.MainButton) {
-      app.MainButton.onClick(() => app.openLink(download.href));
+      app.MainButton.onClick(() => {
+        trackDownload();
+        app.openLink(download.href);
+      });
       app.MainButton.setParams({
         text: download.textContent.trim(),
         has_shine_effect: app.isVersionAtLeast('7.10'),
