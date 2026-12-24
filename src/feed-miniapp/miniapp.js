@@ -2,7 +2,6 @@ import { invitation } from './invitation.js';
 import telegramSdkUrl from './telegram-web-app.js?url&no-inline';
 
 const download = document.querySelector('.download');
-const availability = document.querySelector('.availability');
 const launch = new URLSearchParams(location.hash.slice(1));
 const platform = launch.get('tgWebAppVersion') ? launch.get('tgWebAppPlatform') : undefined;
 const isAndroid = platform === 'android' || /Android/i.test(navigator.userAgent);
@@ -10,8 +9,10 @@ const isAppleMobile = platform === 'ios' || /iPhone|iPad|iPod/i.test(navigator.u
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 if (isAndroid) {
-  download.hidden = true;
-  availability.hidden = false;
+  const store = new URL('https://play.google.com/store/apps/details?id=me.telenok.android');
+  store.searchParams.set('referrer', 'utm_source=invite-page&utm_medium=miniapp');
+  download.href = store.href;
+  download.textContent = 'Скачать в Google Play';
 }
 
 if (launch.has('tgWebAppVersion')) {
@@ -36,7 +37,7 @@ if (launch.has('tgWebAppVersion')) {
     syncTheme();
     app.onEvent('themeChanged', syncTheme);
 
-    if (isAppleMobile && !isAndroid && app.isVersionAtLeast('6.1') && app.MainButton) {
+    if ((isAppleMobile || isAndroid) && app.isVersionAtLeast('6.1') && app.MainButton) {
       app.MainButton.onClick(() => {
         trackDownload();
         app.openLink(download.href);
@@ -47,7 +48,7 @@ if (launch.has('tgWebAppVersion')) {
         is_visible: true,
       });
       download.hidden = true;
-    } else if (!isAndroid && app.isVersionAtLeast('6.1')) {
+    } else if (app.isVersionAtLeast('6.1')) {
       download.addEventListener('click', (event) => {
         event.preventDefault();
         app.openLink(download.href);
