@@ -122,7 +122,7 @@ h1 {
 }
 .preview-light { display: var(--light-screen); }
 .preview-dark { display: var(--dark-screen); }
-.download, .availability { grid-area: action; align-self: start; }
+.download { grid-area: action; align-self: start; }
 .download {
   display: grid;
   place-items: center;
@@ -138,7 +138,6 @@ h1 {
   text-decoration: none;
 }
 .download:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
-.availability { color: var(--muted); font-size: 14px; font-weight: 650; }
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -155,7 +154,7 @@ h1 {
     align-items: center;
     column-gap: clamp(14px, 5cqw, 64px);
   }
-  .intro, .download, .availability { justify-self: start; text-align: left; }
+  .intro, .download { justify-self: start; text-align: left; }
   .summary { margin-inline: 0; text-wrap: pretty; }
   h1 { font-size: clamp(20px, min(5.5cqw, 10cqh), 52px); }
   .download { max-width: 280px; }
